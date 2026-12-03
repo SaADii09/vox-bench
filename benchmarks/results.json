@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-04T00:00:00Z",
+  "environment": {
+    "cpu": "TBD",
+    "os": "Windows-11-10.0.22631-SP0",
+    "python": "3.13.1",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "node": "v26.14.0",
+    "npm": "11.19.0",
+    "notes": "cpu=TBD: benchmark host not pinned until the Step 4 run; uninstalled toolchains report TBD instead of being invented. Toolchain versions verified on the scaffold host 2026-12-04."
+  },
+  "scenarios": {
+    "packet_loss_0": {
+      "packet_loss_pct": 0,
+      "jitter_ms": 0,
+      "barge_in_enabled": true,
+      "seed": 0,
+      "runs": 200,
+      "description": "Baseline: clean network path, 0% injected packet loss, no jitter."
+    },
+    "packet_loss_5": {
+      "packet_loss_pct": 5,
+      "jitter_ms": 5,
+      "barge_in_enabled": true,
+      "seed": 5,
+      "runs": 200,
+      "description": "Mild degradation: 5% injected packet loss with 5 ms jitter."
+    },
+    "packet_loss_15": {
+      "packet_loss_pct": 15,
+      "jitter_ms": 15,
+      "barge_in_enabled": true,
+      "seed": 15,
+      "runs": 200,
+      "description": "Worst-case stress: 15% injected packet loss with 15 ms jitter (chaos slider max)."
+    }
+  },
+  "results": {},
+  "status": "placeholder",
+  "status_note": "Offline-mock-only scaffold: chaos config, seeds and run counts are real; every latency measurement is null until Steps 2-3 land. Trusted input for STEPS.md Step 4 (200 runs per scenario)."
+}
