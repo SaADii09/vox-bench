@@ -16,3 +16,26 @@ test-results/
 *.wav
 .DS_Store
 Thumbs.db
+
+# --- Python tooling / build artifacts ---
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+htmlcov/
+.coverage
+coverage/
+
+# --- Node / frontend build artifacts ---
+dist/
+build/
+*.tsbuildinfo
+
+# --- Deployment ---
+.vercel
+
+# --- Logs ---
+*.log
+
+# NOTE: the Rust lockfile is intentionally NOT ignored (committed — the
+# services/relay-rs scripts rely on `cargo check --locked`). .venv/ and
+# node_modules/ are already covered above (lines 3 and 7).
