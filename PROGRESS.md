@@ -1,10 +1,10 @@
 # Build Progress — VoxBench (`PROGRESS.md`)
 
-> **Status:** `ready_for_agent` · **Current Step:** `0` · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
+> **Status:** `in_progress` · **Current Step:** `0` (complete) → `1` next · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
 
 | Step | Title | Status | Notes |
 |---:|---|---|---|
-| 0 | Environment & Toolchain Verification | `pending` | |
+| 0 | Environment & Toolchain Verification | `completed` | Docs + board reads done; toolchain OK (rustc/cargo 1.99.1, py3.13.1, node 26.14, npm 11.19, git 2.56); NVIDIA-only models verified (a59c220). |
 | 1 | Monorepo Scaffold & Env Templates | `pending` | |
 | 2 | Rust Audio Ring-Buffer & Chaos Injector | `pending` | |
 | 3 | Tokio WebSocket Relay & Axum API | `pending` | |
