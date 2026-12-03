@@ -1,0 +1,323 @@
+/* =============================================================================
+ * VoxBench dashboard styles — plain CSS with custom properties (no Tailwind).
+ * Every class referenced by the src components and pages is defined here.
+ * ========================================================================== */
+
+:root {
+  --color-bg: #0b0f14;
+  --color-surface: #121a24;
+  --color-surface-2: #172230;
+  --color-border: #24303e;
+  --color-text: #e6edf3;
+  --color-muted: #8b98a9;
+  --color-accent: #4cc2ff;
+  --color-accent-strong: #7fd6ff;
+  --color-danger: #ff6b6b;
+  --color-ok: #3fb950;
+  --color-warn: #ffb454;
+  --color-track: #223040;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- layout -- */
+
+.shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-8);
+}
+
+.masthead {
+  margin-bottom: var(--space-6);
+}
+
+.masthead__eyebrow {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.masthead__title {
+  font-size: 1.6rem;
+  line-height: 1.25;
+  margin-top: var(--space-1);
+}
+
+.masthead__sub {
+  color: var(--color-muted);
+  max-width: 76ch;
+  margin-top: var(--space-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.panel--wide {
+  grid-column: 1 / -1;
+}
+
+.panel__title {
+  font-size: 0.95rem;
+  font-family: var(--font-mono);
+  color: var(--color-accent-strong);
+}
+
+.panel__hint {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------- waveform -- */
+
+.waveform {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.waveform__canvas {
+  display: block;
+  width: 100%;
+}
+
+/* ------------------------------------------------------------ waterfall -- */
+
+.waterfall {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.waterfall__canvas {
+  display: block;
+  width: 100%;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------------------------------------------------------------- chaos -- */
+
+.chaos__set {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  margin: 0;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.chaos__legend {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 0 var(--space-2);
+}
+
+.chaos__control {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.chaos__control label {
+  font-size: 0.85rem;
+}
+
+.chaos__control--check {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.chaos__control--check label {
+  font-size: 0.85rem;
+}
+
+.chaos__value {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  text-align: right;
+  color: var(--color-accent-strong);
+}
+
+.chaos__control input[type="range"] {
+  width: 100%;
+  accent-color: var(--color-accent);
+  height: 1.5rem;
+}
+
+.chaos__control input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-accent);
+}
+
+.chaos__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.chaos__applied {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* -------------------------------------------------------------- bargein -- */
+
+.bargein {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.bargein__status {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+/* ---------------------------------------------------------------- relay -- */
+
+.relay {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.relay__dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--color-muted);
+  flex: none;
+}
+
+.relay__dot--idle {
+  background: var(--color-muted);
+}
+
+.relay__dot--connecting {
+  background: var(--color-warn);
+}
+
+.relay__dot--open {
+  background: var(--color-ok);
+}
+
+.relay__dot--closed {
+  background: var(--color-muted);
+}
+
+.relay__dot--error {
+  background: var(--color-danger);
+}
+
+.relay__status {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+/* -------------------------------------------------------------- buttons -- */
+
+.btn {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  border-color: var(--color-accent);
+  color: var(--color-accent-strong);
+}
+
+.btn--danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* ------------------------------------------------------------ controls --- */
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
