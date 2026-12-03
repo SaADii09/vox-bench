@@ -49,12 +49,14 @@ Delegation order:
 - Route UI/browser verification to `vision-qa`.
 - Never edit files directly from the primary agent for tasks already routed to a subagent.
 
-### Parallel Fan-Out & Worktree Isolation
+### Parallel Fan-Out & Single-Folder-First Rule
 
-When `planner` identifies independent work units, launch multiple `coder` or `fast-worker` subagents in parallel. Every parallel task must have:
+Work directly in the single repository folder by default (`C:\Users\saada\Documents\projects-27\vox-bench`). Only create a `git worktree` when a task explicitly requires its own separate branch; immediately remove worktrees and merged branches after merging.
+
+When `planner` identifies independent work units in the same repo, launch `coder` or `fast-worker` subagents with:
 
 - A unique agent purpose.
-- A strict, non-overlapping file scope (use isolated `git worktree` directories when running parallel writers, then merge sequentially and run the verification gate after every merge).
+- A strict, non-overlapping file scope (`services/relay-rs/**`, `services/voice-py/**`, `apps/web/**`, `benchmarks/**` kept strictly disjoint if run in parallel).
 - Explicit outputs and verification commands.
 - No shared mutable files unless a later task explicitly serializes them.
 
