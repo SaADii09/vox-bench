@@ -1,11 +1,11 @@
 # Build Progress — VoxBench (`PROGRESS.md`)
 
-> **Status:** `in_progress` · **Current Step:** `0` (complete) → `1` next · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
+> **Status:** `in_progress` · **Current Step:** `1` (complete) → `2` in flight · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
 
 | Step | Title | Status | Notes |
 |---:|---|---|---|
 | 0 | Environment & Toolchain Verification | `completed` | Docs + board reads done; toolchain OK (rustc/cargo 1.99.1, py3.13.1, node 26.14, npm 11.19, git 2.56); NVIDIA-only models verified (a59c220). |
-| 1 | Monorepo Scaffold & Env Templates | `pending` | |
+| 1 | Monorepo Scaffold & Env Templates | `completed` | `scripts/test_all.sh` EXIT 0: cargo fmt/clippy/check/test (1 test), pytest 3, ruff+mypy, npm typecheck/lint/build. Commits d9a9d90→093c2f4. |
 | 2 | Rust Audio Ring-Buffer & Chaos Injector | `pending` | |
 | 3 | Tokio WebSocket Relay & Axum API | `pending` | |
 | 4 | Per-Hop TTFA & Barge-In Chaos Benchmark | `pending` | |
