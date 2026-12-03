@@ -7,6 +7,10 @@ description = "VoxBench axum/tokio WebSocket audio relay with deterministic chao
 
 [dependencies]
 anyhow = "1"
+# `#[async_trait]` is required at compile time by `src/relay/voice_sink.rs`
+# (the `VoiceSink` trait must stay `dyn`-compatible for `Arc<dyn VoiceSink>`
+# in `AppState`), so it is a normal dependency, not a dev-only one.
+async-trait = "0.1"
 axum = { version = "0.7", features = ["ws", "json"] }
 bytes = { version = "1", features = ["serde"] }
 rand = "0.9"
@@ -17,10 +21,16 @@ tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.5", features = ["cors", "trace"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
+uuid = { version = "1", features = ["v4", "serde"] }
 
 [dev-dependencies]
 criterion = "0.5"
+# Drives the `tokio-tungstenite` test client (`StreamExt::next` /
+# `SinkExt::send`); test-only, so the shipped binary is unchanged.
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 proptest = "1"
+tokio-tungstenite = { version = "0.21", features = ["native-tls"] }
+tower = { version = "0.5", features = ["util"] }
 
 [[bench]]
 name = "criterion_stub"

@@ -16,6 +16,12 @@ pub const SAMPLES_PER_FRAME: usize = 480;
 /// Bytes per 20ms frame (16-bit mono): `480 * 2 = 960`.
 pub const BYTES_PER_FRAME: usize = 960;
 
+/// Number of binary PCM frames between two `HopTimestamps` metadata frames.
+///
+/// The relay's send loop alternates one binary frame per JSON metadata frame
+/// at this cadence, so `1` means "metadata follows every PCM frame".
+pub const METADATA_INTERVAL: usize = 1;
+
 /// Hop timestamps recorded alongside a frame.
 ///
 /// Every field is optional: a frame observed before that hop stays `None`.

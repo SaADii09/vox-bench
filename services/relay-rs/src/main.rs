@@ -8,6 +8,11 @@ use relay_rs::api;
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
+    // Pin the hop-timestamp origin at process start so every reported
+    // nanosecond is relative to it, whatever order traffic arrives in.
+    let start_instant = relay_rs::timestamp::start_instant();
+    tracing::info!("relay-rs hop clock pinned at {start_instant:?}");
+
     let app = api::router();
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await?;

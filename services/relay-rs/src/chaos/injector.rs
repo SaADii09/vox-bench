@@ -128,6 +128,19 @@ impl ChaosInjector {
         self.rng = StdRng::seed_from_u64(self.config.seed);
         self.barge_in.reset();
     }
+
+    /// Replaces the active configuration, re-seeding on a seed change.
+    ///
+    /// A new seed starts a new deterministic stream from its beginning, which
+    /// keeps every replayed benchmark run reproducible. The processed-frame
+    /// counter stays monotonic and the barge-in latch is preserved: a config
+    /// update must never cancel an interruption the user already requested.
+    pub fn set_config(&mut self, config: ChaosConfig) {
+        if config.seed != self.config.seed {
+            self.rng = StdRng::seed_from_u64(config.seed);
+        }
+        self.config = config;
+    }
 }
 
 #[cfg(test)]
@@ -243,5 +256,51 @@ mod tests {
         assert!(token.is_triggered());
         token.reset();
         assert!(!token.is_triggered());
+    }
+
+    #[test]
+    fn chaos_set_config_keeps_latch_and_replays_seed() {
+        let mut live = injector(0, 0, 11);
+
+        // Same seed, no re-seed: the running stream is untouched.
+        live.set_config(ChaosConfig {
+            jitter_ms: 10,
+            packet_loss_pct: 0,
+            barge_in_enabled: false,
+            seed: 11,
+        });
+        let after = live.jitter_delay_ms();
+        assert!(after <= 10);
+
+        // A pending barge-in survives a config update.
+        live.barge_in_token().trigger();
+        live.set_config(ChaosConfig {
+            jitter_ms: 0,
+            packet_loss_pct: 100,
+            barge_in_enabled: false,
+            seed: 11,
+        });
+        assert!(
+            live.check_barge_in(),
+            "config updates must not cancel barge-in"
+        );
+
+        // A new seed replays its own deterministic stream.
+        let mut reseeded = injector(5, 20, 0xC0FFEE);
+        reseeded.set_config(ChaosConfig {
+            jitter_ms: 20,
+            packet_loss_pct: 5,
+            barge_in_enabled: false,
+            seed: 0xABCD,
+        });
+        let mut fresh = ChaosInjector::new(ChaosConfig {
+            jitter_ms: 20,
+            packet_loss_pct: 5,
+            barge_in_enabled: false,
+            seed: 0xABCD,
+        });
+        let first: Vec<bool> = (0..50).map(|_| reseeded.should_drop()).collect();
+        let second: Vec<bool> = (0..50).map(|_| fresh.should_drop()).collect();
+        assert_eq!(first, second);
     }
 }
