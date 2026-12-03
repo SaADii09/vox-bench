@@ -1,0 +1,6 @@
+# Neural VAD extras for voice-py (mirrors pyproject.toml
+# [project.optional-dependencies].silero). NOT installed by the default gate -
+# torch is ~1 GB. Install with:  pip install -r requirements/silero.txt
+-r base.txt
+torch>=2.4
+silero-vad>=4.0

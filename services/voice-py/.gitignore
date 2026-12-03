@@ -1,0 +1,19 @@
+# voice-py local ignores. The repository-root .gitignore already covers the
+# shared entries (.venv/, __pycache__/, .mypy_cache/, .ruff_cache/, *.egg-info/,
+# htmlcov/, .coverage, coverage/, dist/, build/, *.log, .env) - this file only
+# adds service-local paths that must never be committed.
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage/
+*.egg-info/
+build/
+dist/
+*.log

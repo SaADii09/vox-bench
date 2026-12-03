@@ -1,0 +1,7 @@
+# Dev toolchain for voice-py (mirrors pyproject.toml [project.optional-dependencies].dev).
+-r base.txt
+pytest>=8.3
+pytest-asyncio>=0.24
+pytest-cov>=5.0
+ruff>=0.6
+mypy>=1.11
