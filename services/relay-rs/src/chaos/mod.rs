@@ -3,5 +3,5 @@
 pub mod config;
 pub mod injector;
 
-pub use config::{ChaosConfig, DEFAULT_CHAOS_SEED};
-pub use injector::ChaosInjector;
+pub use config::{ChaosConfig, ChaosConfigError, DEFAULT_CHAOS_SEED};
+pub use injector::{BargeInToken, ChaosInjector};
