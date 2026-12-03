@@ -1,0 +1,4 @@
+# Rust build artifacts
+/target/
+
+# NOTE: Cargo.lock is intentionally committed (scripts run `cargo check --locked`).
