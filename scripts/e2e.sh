@@ -129,16 +129,35 @@ banner "[e2e 1/8] Playwright chromium install (idempotent; no-op when cached)"
 # A failure here (e.g. a stale __dirlock left by an interrupted install, or a
 # parallel install) is tolerated ONLY when chromium is verifiably present;
 # otherwise the run aborts, because the suite cannot launch.
+# Shared-cache rule (playwright chromium directive): PLAYWRIGHT_BROWSERS_PATH
+# defaults to the shared %LOCALAPPDATA%\ms-playwright cache, the install is
+# skipped when the binaries are verifiably on disk, and incomplete/half-removed
+# folders (a folder entry without its binary) never count as present.
+# Pin: @playwright/test 1.65.2 -> chromium-1255 (+ its headless shell).
 chromium_present() {
   local base="${PLAYWRIGHT_BROWSERS_PATH:-${USERPROFILE:-$HOME}/AppData/Local/ms-playwright}"
-  ls "$base" 2>/dev/null | grep -qE '^chromium'
+  # Headed chromium binary (chrome-win64 on current windows builds, chrome-win on older ones).
+  local headed=""
+  [ -f "$base/chromium-1255/chrome-win64/chrome.exe" ] && headed="chrome-win64/chrome.exe"
+  [ -z "$headed" ] && [ -f "$base/chromium-1255/chrome-win/chrome.exe" ] && headed="chrome-win/chrome.exe"
+  # Headless shell binary: Playwright >=1.49 runs headless mode with the shell,
+  # not the headed binary, so a headed-only cache is not sufficient.
+  local shell_bin=""
+  [ -f "$base/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe" ] && shell_bin="chrome-headless-shell-win64/chrome-headless-shell.exe"
+  [ -n "$headed" ] && [ -n "$shell_bin" ]
 }
-if ! (cd "$ROOT/apps/web" && npx playwright install chromium); then
-  if chromium_present; then
-    echo "[e2e] WARNING: 'playwright install chromium' failed (stale __dirlock?) but chromium is already cached -- continuing."
-  else
-    echo "e2e.sh: chromium is not installed and the install failed" >&2
-    exit 1
+# Only run install if the chromium binaries are truly missing
+if chromium_present; then
+  echo "[e2e] chromium-1255 + headless shell already present at ${PLAYWRIGHT_BROWSERS_PATH:-${USERPROFILE:-$HOME}/AppData/Local/ms-playwright} — skipping install."
+else
+  echo "[e2e] chromium-1255 (headed and/or headless shell) not found; running 'playwright install chromium'..."
+  if ! (cd "$ROOT/apps/web" && npx playwright install chromium); then
+    if chromium_present; then
+      echo "[e2e] WARNING: 'playwright install chromium' failed (stale __dirlock?) but chromium is now cached -- continuing."
+    else
+      echo "e2e.sh: chromium is not installed and the install failed" >&2
+      exit 1
+    fi
   fi
 fi
 
