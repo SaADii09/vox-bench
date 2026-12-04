@@ -4,8 +4,8 @@
   "project_title": "VoxBench — Real-Time Voice AI Relay, Jitter Chaos & TTFA Lab",
   "project_path": "C:/Users/saada/Documents/projects-27/vox-bench",
   "overall_status": "in_progress",
-  "current_step": 7,
-  "last_updated": "2026-12-04T09:25:35.721Z",
+  "current_step": 8,
+  "last_updated": "2026-12-04T09:33:52.751Z",
   "updated_by": "worker-vox-bench",
   "steps": [
     {
@@ -107,7 +107,7 @@
     {
       "step": 7,
       "name": "Full Self-Test Suite & Playwright E2E",
-      "status": "in_progress",
+      "status": "complete",
       "evidence_commands": [
         "npm run typecheck (apps/web) — clean, orchestrator-run",
         "npm run lint (apps/web) — clean, orchestrator-run",
@@ -115,9 +115,10 @@
         "npm run build (apps/web) — OK",
         "npx playwright test --list — 8 tests in 8 files",
         "bash scripts/e2e.sh — EXIT 0, ALL 8 SPECS PASSED (14.9s): real live stack bench relay (port 57011) + uvicorn voice (57013) + next start (3210); HTML report apps/web/playwright-report/index.html",
-        "docs/screenshots/ — 5 real fullPage Playwright PNGs captured against the live stack and visually verified by the orchestrator (01-home empty/ref state, 02-coldstart-banner, 03-connected measured TTFA 500.0/VAD 50.0/STT+LLM 300.0/TTS 150.0, 04-chaos-applied, 05-barge-in armed)"
+        "docs/screenshots/ — 5 real fullPage Playwright PNGs captured against the live stack and visually verified by the orchestrator (01-home empty/ref state, 02-coldstart-banner, 03-connected measured TTFA 500.0/VAD 50.0/STT+LLM 300.0/TTS 150.0, 04-chaos-applied, 05-barge-in armed)",
+        "VOXBENCH_RUN_E2E=true bash scripts/test_all.sh — TEST_ALL_EXIT=0: ALL GATES PASSED (relay-rs 43 lib + 10 integration, voice-py 88 pytest, web typecheck/lint/build/test:unit, E2E 8/8 specs green, 17.1s)"
       ],
-      "notes": "Dispatch 3 DONE+committed (4afc125, apps/web only) + screenshots committed (beee6f5). Root cause of the 5 E2E failures (found by orchestrator via relay-side tracing + standalone Node drivers, NOT a product bug): RelayDriver.nextMessage resolved on an already-resolved promise whenever the incoming ring buffer held consumed-but-unremoved messages, spinning a microtask chain that starved the Node event loop so in-flight metadata frames were never delivered; fixed with a shared consumed cursor so the waiter only wakes for NEW messages. Also fixed strict-mode locator ambiguity (Connect matched Disconnect by substring) in specs 01/03/07 with exact:true, and scripts/e2e.sh phase 1 now tolerates a stale playwright __dirlock when chromium is verifiably cached. New spec 08 captures real fullPage screenshots (cold-start banner via aborting ONLY the health probe on an isolated page — every data view is live). ws.rs debug instrumentation fully reverted (git diff clean). FINAL GATE SUITE (VOXBENCH_RUN_E2E=true bash scripts/test_all.sh) IN FLIGHT by orchestrator."
+      "notes": "Dispatch 3 DONE+committed (4afc125, apps/web only) + screenshots committed (beee6f5). Root cause of the 5 E2E failures (found by orchestrator via relay-side tracing + standalone Node drivers, NOT a product bug): RelayDriver.nextMessage resolved on an already-resolved promise whenever the incoming ring buffer held consumed-but-unremoved messages, spinning a microtask chain that starved the Node event loop so in-flight metadata frames were never delivered; fixed with a shared consumed cursor so the waiter only wakes for NEW messages. Also fixed strict-mode locator ambiguity (Connect matched Disconnect by substring) in specs 01/03/07 with exact:true, and scripts/e2e.sh phase 1 now tolerates a stale playwright __dirlock when chromium is verifiably cached. New spec 08 captures real fullPage screenshots (cold-start banner via aborting ONLY the health probe on an isolated page — every data view is live). ws.rs debug instrumentation fully reverted (git diff clean). FINAL GATE SUITE (VOXBENCH_RUN_E2E=true bash scripts/test_all.sh) IN FLIGHT by orchestrator. | STEP 7 CLOSED GREEN: all gates pass with the opt-in E2E gate enabled."
     },
     {
       "step": 8,
