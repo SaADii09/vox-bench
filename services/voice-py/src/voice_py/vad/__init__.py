@@ -3,12 +3,12 @@
 ``EnergyVAD`` is a pure-NumPy RMS gate and the default detector (no model
 weights, no ``torch``). :func:`get_vad` selects the detector from ``VAD_MODE``;
 ``silero`` requires the optional extra and is imported lazily so the default
-install never pays for torch.
+install never pays for torch. The ``VAD`` contract and ``VadEvent`` types live
+in :mod:`voice_py.vad.base` and are re-exported here.
 """
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -16,6 +16,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from voice_py.config import Settings
+from voice_py.vad.base import VAD, AudioFrame, VadEvent, VadEventType
+from voice_py.vad.silero import SileroVAD
 
 #: 24 kHz / 16-bit / mono PCM in 20 ms frames - the VoxBench wire format.
 SAMPLE_RATE = 24000
@@ -26,30 +28,15 @@ DEFAULT_SILENCE_DURATION_MS = 300
 
 _INT16_SCALE = 32768.0
 
-#: A PCM frame: int16 or float samples, mono (1-D) or interleaved (N-D).
-AudioFrame = NDArray[Any]
-
 SILERO_EXTRA_HINT = 'pip install -e ".[silero]"'
-
-
-class VAD(ABC):
-    """Turn-detector contract: per-chunk activity flags plus a reset hook."""
-
-    # Declared without `async`: the contract is "calling this returns an async
-    # iterator", which is what an `async def` generator function satisfies.
-    @abstractmethod
-    def process(self, chunk: AudioFrame) -> AsyncIterator[bool]:
-        """Yield one speech-activity flag (``True`` = speech) per audio chunk."""
-
-    @abstractmethod
-    def reset(self) -> None:
-        """Drop all detector state (new utterance, or a barge-in)."""
 
 
 class EnergyVAD(VAD):
     """RMS energy VAD: a frame is speech when its RMS exceeds ``threshold``.
 
     Pure NumPy - no model download, no ``torch`` - and fully deterministic.
+    Emits ``VadEvent`` for each state transition: speech_start, speech_end,
+    silence_start, silence_end.
     """
 
     def __init__(
@@ -102,6 +89,11 @@ class EnergyVAD(VAD):
         """Latched once the silence window closed the current turn."""
         return self._turn_ended
 
+    @property
+    def frame_index(self) -> int:
+        """Number of frames processed since last reset."""
+        return self._frame_index
+
     # -- detection -----------------------------------------------------------
     def is_speech(self, chunk: AudioFrame) -> bool:
         """True when the frame RMS (normalised to ``[-1, 1]``) is over threshold."""
@@ -119,6 +111,10 @@ class EnergyVAD(VAD):
         :meth:`reset`.
         """
         speech = self.is_speech(chunk)
+
+        # Track frame index for event timestamps
+        self._frame_index += 1
+
         if speech:
             self._silence_run = 0
             self._speaking = True
@@ -128,13 +124,53 @@ class EnergyVAD(VAD):
             if self._speaking and self._silence_run >= self._silence_frames:
                 self._speaking = False
                 self._turn_ended = True
+
         yield speech
+
+    async def events(self, chunk: AudioFrame) -> AsyncIterator[VadEvent]:
+        """Yield VAD state-transition events for ``chunk``.
+
+        Events are emitted for speech_start, speech_end, silence_start, silence_end
+        transitions. Multiple events may be yielded for a single frame.
+        """
+        speech = self.is_speech(chunk)
+
+        self._frame_index += 1
+        current_time_ms = self._frame_index * self._frame_ms
+
+        if speech:
+            # Was silence, now speech -> speech_start
+            if not self._speaking and self._silence_run > 0:
+                yield VadEvent(
+                    VadEventType.SILENCE_END,
+                    self._frame_index - 1,
+                    current_time_ms - self._frame_ms,
+                )
+            if not self._speaking:
+                yield VadEvent(VadEventType.SPEECH_START, self._frame_index, current_time_ms)
+            self._silence_run = 0
+            self._speaking = True
+            self._turn_ended = False
+        else:
+            # Was speech, now silence -> silence_start
+            if self._speaking and self._silence_run == 0:
+                yield VadEvent(
+                    VadEventType.SPEECH_END,
+                    self._frame_index - 1,
+                    current_time_ms - self._frame_ms,
+                )
+                yield VadEvent(VadEventType.SILENCE_START, self._frame_index, current_time_ms)
+            self._silence_run += 1
+            if self._speaking and self._silence_run >= self._silence_frames:
+                self._speaking = False
+                self._turn_ended = True
 
     def reset(self) -> None:
         """Clear turn state (a barge-in starts a fresh turn)."""
         self._silence_run = 0
         self._speaking = False
         self._turn_ended = False
+        self._frame_index: int = 0
 
 
 def get_vad(settings: Settings | None = None) -> VAD:
@@ -173,6 +209,9 @@ __all__ = [
     "SAMPLE_RATE",
     "AudioFrame",
     "EnergyVAD",
+    "SileroVAD",
     "VAD",
+    "VadEvent",
+    "VadEventType",
     "get_vad",
 ]

@@ -1,11 +1,16 @@
-"""LLM adapters: deterministic offline mock + Groq stub."""
+"""LLM adapters: deterministic offline mock + live Groq LLM."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING
 
 from voice_py.config import Settings
+from voice_py.pipeline.protocols import LLMAdapter
+
+if TYPE_CHECKING:
+    from voice_py.pipeline.groq_llm import GroqLLM
 
 #: Deterministic token stream emitted by the offline mock.
 DETERMINISTIC_REPLY_TOKENS: tuple[str, ...] = (
@@ -14,12 +19,6 @@ DETERMINISTIC_REPLY_TOKENS: tuple[str, ...] = (
     " pipeline",
     " ready",
     ".",
-)
-
-_LIVE_NOT_IMPLEMENTED = (
-    "Groq chat completions are not implemented in Step 1 - the scaffold runs the "
-    "offline mock pipeline. Wire complete() to the Groq /chat/completions "
-    "streaming API in Step 5."
 )
 
 
@@ -40,21 +39,12 @@ class MockLLM:
             yield token
 
 
-class GroqLLM:
-    """Live Groq LLM adapter - only constructed when ``GROQ_API_KEY`` is set."""
-
-    def __init__(self, settings: Settings) -> None:
-        if not settings.groq_configured:
-            raise ValueError(
-                "GROQ_API_KEY is empty - run the offline mock (MOCK_LLM_LATENCY_MS) "
-                "or set the key to enable live Groq LLM."
-            )
-        self._settings = settings
-
-    async def complete(self, prompt: str) -> AsyncIterator[str]:
-        """Stream completion tokens from Groq (Step 5)."""
-        raise NotImplementedError(_LIVE_NOT_IMPLEMENTED)
-        yield ""  # pragma: no cover - unreachable, keeps this an async generator
+def get_llm_adapter(settings: Settings) -> "LLMAdapter":
+    """Return the appropriate LLM adapter: live GroqLLM when key present, else MockLLM."""
+    if settings.groq_configured:
+        from voice_py.pipeline.groq_llm import GroqLLM
+        return GroqLLM(settings)
+    return MockLLM(settings)
 
 
-__all__ = ["DETERMINISTIC_REPLY_TOKENS", "GroqLLM", "MockLLM"]
+__all__ = ["DETERMINISTIC_REPLY_TOKENS", "GroqLLM", "MockLLM", "get_llm_adapter"]

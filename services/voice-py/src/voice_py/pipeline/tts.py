@@ -1,4 +1,4 @@
-"""Text-to-speech adapters: deterministic offline silence + Edge-TTS stub.
+"""Text-to-speech adapters: deterministic offline silence + live Edge-TTS.
 
 This module also owns the PCM frame geometry of the VoxBench wire format
 (24 kHz / 16-bit / mono / 20 ms), which :mod:`voice_py.pipeline` re-exports as
@@ -9,10 +9,15 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from voice_py.config import DEFAULT_EDGE_TTS_VOICE, Settings
+from voice_py.config import Settings
+from voice_py.pipeline.protocols import TTSAdapter
+
+if TYPE_CHECKING:
+    from voice_py.pipeline.edge_tts import EdgeTTS
 
 #: Sample rate of the wire format (Hz).
 SAMPLE_RATE = 24000
@@ -25,12 +30,6 @@ FRAME_BYTES = FRAME_SAMPLES * 2
 
 #: Number of 20 ms frames the offline mock emits per synthesis call.
 MOCK_TTS_FRAMES = 5
-
-_LIVE_NOT_IMPLEMENTED = (
-    "Edge-TTS synthesis is not implemented in Step 1 - the scaffold emits the "
-    "offline deterministic silence stream. Wire synthesize() to the edge-tts "
-    "client in Step 5."
-)
 
 
 def silent_frame() -> bytes:
@@ -55,18 +54,19 @@ class MockTTS:
             yield silent_frame()
 
 
-class EdgeTTS:
-    """Live Edge-TTS adapter (key-free) - not implemented in Step 1."""
+def get_tts_adapter(settings: Settings) -> "TTSAdapter":
+    """Return the appropriate TTS adapter: live EdgeTTS when voice configured, else MockTTS.
 
-    def __init__(self, settings: Settings | None = None) -> None:
-        """Store the resolved voice name."""
-        resolved = settings if settings is not None else Settings()
-        self._voice = resolved.edge_tts_voice or DEFAULT_EDGE_TTS_VOICE
-
-    async def synthesize(self, text: str) -> AsyncIterator[bytes]:
-        """Stream PCM frames from Edge-TTS (Step 5)."""
-        raise NotImplementedError(_LIVE_NOT_IMPLEMENTED)
-        yield b""  # pragma: no cover - unreachable, keeps this an async generator
+    Note: EdgeTTS requires the optional ``edge-tts`` extra. If the extra is not
+    installed, falls back to MockTTS.
+    """
+    if settings.edge_tts_voice:
+        try:
+            from voice_py.pipeline.edge_tts import EdgeTTS
+            return EdgeTTS(settings)
+        except ImportError:
+            pass
+    return MockTTS(settings)
 
 
 __all__ = [
@@ -77,5 +77,6 @@ __all__ = [
     "SAMPLE_RATE",
     "EdgeTTS",
     "MockTTS",
+    "get_tts_adapter",
     "silent_frame",
 ]

@@ -14,20 +14,25 @@ from typing import Any
 from numpy.typing import NDArray
 
 from voice_py.config import Settings
-from voice_py.vad import VAD
+from voice_py.vad.base import VAD
 
-_SILERO_HINT = 'pip install -e ".[silero]"'
-_MISSING_MESSAGE = (
+SILERO_HINT = 'pip install -e ".[silero]"'
+MISSING_MESSAGE = (
     "silero-vad / torch are not installed. VAD_MODE='silero' needs the optional "
-    f"extra: {_SILERO_HINT}"
+    f"extra: {SILERO_HINT}"
 )
-_STEP5_MESSAGE = (
+STEP5_MESSAGE = (
     "Silero VAD inference lands in Step 5 (VAD_MODE='energy' is the Step 1 default)."
 )
 
 
 class SileroVAD(VAD):
-    """Neural VAD backed by Silero; torch is probed on construction only."""
+    """Neural VAD backed by Silero; torch is probed on construction only.
+
+    Subclasses the :class:`~voice_py.vad.base.VAD` ABC (process, events,
+    reset). The base contract lives in :mod:`voice_py.vad.base`, so importing
+    this module stays cheap: ``torch`` is only probed in ``__init__``.
+    """
 
     def __init__(self, settings: Settings | None = None, *, sample_rate: int = 16000) -> None:
         """Store settings and verify the optional extra is importable."""
@@ -37,13 +42,18 @@ class SileroVAD(VAD):
         try:
             import torch  # noqa: F401
         except ImportError as exc:
-            raise ImportError(_MISSING_MESSAGE) from exc
+            raise ImportError(MISSING_MESSAGE) from exc
         self.reset()
 
     async def process(self, chunk: NDArray[Any]) -> AsyncIterator[bool]:
         """Yield one speech-activity flag per chunk (Step 5 wires the model)."""
-        raise NotImplementedError(_STEP5_MESSAGE)
+        raise NotImplementedError(STEP5_MESSAGE)
         yield False  # pragma: no cover - unreachable, keeps this an async generator
+
+    async def events(self, chunk: NDArray[Any]) -> AsyncIterator[Any]:
+        """Yield VAD state-transition events per chunk (Step 5)."""
+        raise NotImplementedError(STEP5_MESSAGE)
+        yield  # pragma: no cover
 
     def reset(self) -> None:
         """Drop detector state (new utterance, or a barge-in)."""

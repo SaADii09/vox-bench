@@ -1,19 +1,19 @@
-"""Speech-to-text adapters: deterministic offline mock + Groq stub."""
+"""Speech-to-text adapters: deterministic offline mock + live Groq STT."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING
 
 from voice_py.config import Settings
+from voice_py.pipeline.protocols import STTAdapter
+
+if TYPE_CHECKING:
+    from voice_py.pipeline.groq_stt import GroqSTT
 
 #: Deterministic transcript emitted by the offline mock (no network, no key).
 DETERMINISTIC_TRANSCRIPT = "vox bench offline smoke check"
-
-_LIVE_NOT_IMPLEMENTED = (
-    "Groq STT is not implemented in Step 1 - the scaffold runs the offline mock "
-    "pipeline. Wire transcribe() to the Groq /audio/transcriptions API in Step 5."
-)
 
 
 class MockSTT:
@@ -33,21 +33,12 @@ class MockSTT:
         yield text if text else DETERMINISTIC_TRANSCRIPT
 
 
-class GroqSTT:
-    """Live Groq STT adapter - only constructed when ``GROQ_API_KEY`` is set."""
-
-    def __init__(self, settings: Settings) -> None:
-        if not settings.groq_configured:
-            raise ValueError(
-                "GROQ_API_KEY is empty - run the offline mock (MOCK_STT_LATENCY_MS) "
-                "or set the key to enable live Groq STT."
-            )
-        self._settings = settings
-
-    async def transcribe(self, audio: bytes) -> AsyncIterator[str]:
-        """Stream transcript fragments from Groq (Step 5)."""
-        raise NotImplementedError(_LIVE_NOT_IMPLEMENTED)
-        yield ""  # pragma: no cover - unreachable, keeps this an async generator
+def get_stt_adapter(settings: Settings) -> "STTAdapter":
+    """Return the appropriate STT adapter: live GroqSTT when key present, else MockSTT."""
+    if settings.groq_configured:
+        from voice_py.pipeline.groq_stt import GroqSTT
+        return GroqSTT(settings)
+    return MockSTT(settings)
 
 
-__all__ = ["DETERMINISTIC_TRANSCRIPT", "GroqSTT", "MockSTT"]
+__all__ = ["DETERMINISTIC_TRANSCRIPT", "GroqSTT", "MockSTT", "get_stt_adapter"]
