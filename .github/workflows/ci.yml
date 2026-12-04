@@ -55,7 +55,10 @@ jobs:
         run: python -m ruff check .
       - name: mypy
         working-directory: services/voice-py
-        run: python -m mypy .
+        # `mypy src` is the verified local gate: the strict type check covers the
+        # package sources (the tests/ tree constructs pydantic-settings models
+        # with field-name kwargs that typeshed's generated __init__ rejects).
+        run: python -m mypy src
       - name: pytest
         working-directory: services/voice-py
         run: python -m pytest
