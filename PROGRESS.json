@@ -5,7 +5,7 @@
   "project_path": "C:/Users/saada/Documents/projects-27/vox-bench",
   "overall_status": "in_progress",
   "current_step": 8,
-  "last_updated": "2026-12-04T09:33:52.751Z",
+  "last_updated": "2026-12-04T09:40:34.796Z",
   "updated_by": "worker-vox-bench",
   "steps": [
     {
@@ -123,9 +123,13 @@
     {
       "step": 8,
       "name": "GitHub Actions CI & Acceptance Check",
-      "status": "pending",
-      "evidence_commands": [],
-      "notes": ""
+      "status": "in_progress",
+      "evidence_commands": [
+        "python yaml.safe_load — 4 jobs (relay-rs, voice-py, web, e2e), triggers push/PR on main, e2e needs the other three",
+        "cargo fmt --check --manifest-path (manifest-path form verified locally)",
+        "npx --prefix apps/web playwright --version = 1.65.2 (prefix form verified)"
+      ],
+      "notes": ".github/workflows/ci.yml authored by the orchestrator (single-file, mirrors the locally green gate suite exactly): relay-rs (dtolnay/rust-toolchain@stable + Swatinem/rust-cache, fmt/clippy -D warnings/check --locked/test), voice-py (setup-python 3.13, pip install -e .[dev], ruff/mypy/pytest run from services/voice-py working-directory so the pyproject tool configs apply — no root pyproject exists), web (setup-node 24 + npm cache on apps/web/package-lock.json, typecheck/lint/test:unit/build), e2e (needs the three others; installs deps + chromium --with-deps, runs scripts/e2e.sh against the live local stack, uploads playwright-report/test-results/docs/screenshots artifacts). Groq keys intentionally absent — deterministic offline-mock pipeline, zero credentials. Verification in flight: real GitHub Actions run watched via gh after push."
     },
     {
       "step": 9,
