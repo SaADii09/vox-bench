@@ -1,5 +1,14 @@
 # VoxBench — Free-First Deployment (Step 9)
 
+## Local stack port map (isolation order)
+
+Live browser/E2E execution for this project is isolated on **relay 8090 /
+voice 8010 / web 3010**. `scripts/e2e.sh` pins voice and web on those ports when
+they are free and falls back to reserved ephemeral ports otherwise. The bench
+relay (`services/relay-rs/src/bin/bench.rs`) binds an ephemeral port by design
+(`127.0.0.1:0` + `BENCH_PORT=` stdout) and the E2E fixtures follow it, so it
+needs no pin. Override per run with `VOICE_PORT=` / `WEB_PORT=`.
+
 Everything here runs on free tiers with **no credit card** and **no secrets**
 by default: the voice service's deterministic offline mock is the default
 pipeline, so a deploy is fully functional for the benchmark lab without any

@@ -39,10 +39,15 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Web port: override with WEB_PORT=<port>. 3210 is only a hint -- when it is
-# already taken, a free ephemeral port is reserved with the same python socket
-# trick used below, so a stale listener cannot poison the run.
-WEB_PORT="${WEB_PORT:-3210}"
+# Isolated port map for this project's live browser execution (per the
+# orchestration order): relay 8090 / voice 8010 / web 3010. The bench relay
+# binds an ephemeral port by design (bench.rs binds 127.0.0.1:0 and prints
+# BENCH_PORT=), so only voice and web are pinned here -- each pins the mandated
+# port when it is free and otherwise falls back to a reserved ephemeral port,
+# so a stale listener can never poison a run. Override with VOICE_PORT=/
+# WEB_PORT=.
+VOICE_PORT_HINT=8010
+WEB_PORT="${WEB_PORT:-3010}"
 
 banner() {
   echo ""
@@ -215,10 +220,16 @@ export BENCH_PORT
 banner "[e2e 3/8] bench relay up on http://127.0.0.1:$BENCH_PORT (pid $BENCH_PID)"
 
 # --- 4/8: voice-py up ---------------------------------------------------------
-VOICE_PORT="$(free_port)" || {
-  echo "e2e.sh: could not reserve a free port for voice-py (python socket bind failed)" >&2
-  exit 1
-}
+# Pin the mandated voice port (8010) when free, else reserve an ephemeral one.
+if port_is_free "$VOICE_PORT_HINT"; then
+  VOICE_PORT="$VOICE_PORT_HINT"
+else
+  echo "[e2e] port $VOICE_PORT_HINT is busy; reserving a free ephemeral port for voice-py" >&2
+  VOICE_PORT="$(free_port)" || {
+    echo "e2e.sh: could not reserve a free port for voice-py (python socket bind failed)" >&2
+    exit 1
+  }
+fi
 case "$VOICE_PORT" in
   '' | *[!0-9]*)
     echo "e2e.sh: free_port() produced a non-numeric port: '$VOICE_PORT'" >&2
@@ -351,6 +362,7 @@ echo "Artifacts:"
 echo "  HTML report : $ROOT/apps/web/playwright-report/index.html"
 echo "  Raw results : $ROOT/apps/web/test-results/ (traces/screenshots on failure)"
 echo ""
-echo "Ports used this run: bench=$BENCH_PORT voice=$VOICE_PORT web=$WEB_PORT"
+echo "Ports used this run: bench=$BENCH_PORT (ephemeral by design) voice=$VOICE_PORT web=$WEB_PORT"
+echo "Project port map (orchestration order): relay 8090 / voice 8010 / web 3010 — bench stays ephemeral (bench.rs binds 127.0.0.1:0)."
 
 exit "$PW_EXIT"
