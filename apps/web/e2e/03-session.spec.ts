@@ -10,7 +10,9 @@ test("Connect opens a relay session that appears in the API list", async ({ page
   const sessionId = page.getByTestId("relay-session-id");
   await expect(sessionId).toHaveText("—");
 
-  await page.getByRole("button", { name: "Connect" }).click();
+  // `exact: true`: "Connect" is a substring of "Disconnect", so the default
+  // substring name match resolves to both buttons and violates strict mode.
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await waitForRelayStatus(page, "open");
 
   const id = (await sessionId.innerText()).trim();

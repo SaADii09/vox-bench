@@ -120,7 +120,22 @@ banner "VoxBench Step 7 E2E (root: $ROOT)"
 
 # --- 1/8: chromium ------------------------------------------------------------
 banner "[e2e 1/8] Playwright chromium install (idempotent; no-op when cached)"
-(cd "$ROOT/apps/web" && npx playwright install chromium)
+# The install is a convenience: chromium is normally already cached on disk.
+# A failure here (e.g. a stale __dirlock left by an interrupted install, or a
+# parallel install) is tolerated ONLY when chromium is verifiably present;
+# otherwise the run aborts, because the suite cannot launch.
+chromium_present() {
+  local base="${PLAYWRIGHT_BROWSERS_PATH:-${USERPROFILE:-$HOME}/AppData/Local/ms-playwright}"
+  ls "$base" 2>/dev/null | grep -qE '^chromium'
+}
+if ! (cd "$ROOT/apps/web" && npx playwright install chromium); then
+  if chromium_present; then
+    echo "[e2e] WARNING: 'playwright install chromium' failed (stale __dirlock?) but chromium is already cached -- continuing."
+  else
+    echo "e2e.sh: chromium is not installed and the install failed" >&2
+    exit 1
+  fi
+fi
 
 # --- 2/8: bench relay binary (DEBUG: release would pay LTO for nothing) ------
 banner "[e2e 2/8] cargo build --bin bench (debug, virtual mock pipeline)"

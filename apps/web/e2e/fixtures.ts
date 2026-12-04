@@ -14,6 +14,9 @@ import type { Page } from "@playwright/test";
 /** Relay base URL the fixture drives; the orchestrator sets E2E_RELAY_URL. */
 export const RELAY_URL = process.env.E2E_RELAY_URL ?? "http://127.0.0.1:8080";
 
+/** Next.js base URL the specs drive; the orchestrator sets E2E_BASE_URL. */
+export const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+
 /** Wire protocol constants (relay `audio::frame` / `relay::ws`). */
 export const FRAME_BYTES = 960;
 export const SAMPLES_PER_FRAME = 480;
@@ -230,6 +233,18 @@ export class RelayDriver {
 
   private readonly incoming: RelayMessage[] = [];
 
+  /**
+   * Number of messages the reader has already consumed out of `incoming`.
+   *
+   * `readUntilMetadata` reads through a cursor instead of shifting the array,
+   * so "the buffer is non-empty" must never be mistaken for "a NEW message
+   * arrived": the waiter only wakes once `incoming.length` passes this mark.
+   * Without it an already-buffered (but consumed) message resolves the waiter
+   * synchronously, the reader spins a chain of microtasks, and the socket's
+   * in-flight 'message' events never get delivered to the event loop.
+   */
+  private consumed = 0;
+
   private readonly waiters: Array<() => void> = [];
 
   private closed = false;
@@ -301,11 +316,19 @@ export class RelayDriver {
   /** Drop every message received so far (used between assertions). */
   drain(): void {
     this.incoming.length = 0;
+    this.consumed = 0;
   }
 
   /**
    * Read messages until `count` JSON hop records have been collected.
    * Binary echoes seen along the way are counted and returned too.
+   *
+   * The reader advances `this.consumed` (the shared cursor) rather than a
+   * local one, so a later call continues where the previous one stopped
+   * instead of re-reading (and re-counting) old messages. When nothing new
+   * is buffered the loop parks on `nextMessage`, whose waiter is flushed by
+   * the socket's 'message' listener — the Node event loop keeps running, so
+   * frames still in flight on the wire are delivered on time.
    */
   async readUntilMetadata(
     count: number,
@@ -314,12 +337,11 @@ export class RelayDriver {
     const deadline = Date.now() + timeoutMs;
     const hops: RelayHops[] = [];
     let binaryFrames = 0;
-    let cursor = 0;
 
     while (hops.length < count) {
-      while (cursor < this.incoming.length && hops.length < count) {
-        const message = this.incoming[cursor];
-        cursor += 1;
+      while (this.consumed < this.incoming.length && hops.length < count) {
+        const message = this.incoming[this.consumed];
+        this.consumed += 1;
         if (message.kind === "binary") {
           binaryFrames += 1;
           continue;
@@ -353,7 +375,12 @@ export class RelayDriver {
   }
 
   private nextMessage(deadline: number): Promise<void> {
-    if (this.incoming.length > 0) return Promise.resolve();
+    // Resolve ONLY for a message beyond the reader's cursor. Resolving for a
+    // merely non-empty buffer (an already-consumed leftover) returns an
+    // immediately-resolved promise; the reader's `await` then spins
+    // microtasks and starves the socket's 'message' delivery, so frames
+    // still in flight never arrive and the read times out.
+    if (this.incoming.length > this.consumed) return Promise.resolve();
     if (this.closed) {
       return Promise.reject(new Error("relay stream closed before enough metadata arrived"));
     }

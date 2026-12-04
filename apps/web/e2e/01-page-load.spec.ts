@@ -35,7 +35,11 @@ test("dashboard renders its shell, headings and test hooks without console error
   await expect(summary).toHaveAttribute("data-measured", "false");
   await expect(page.getByTestId("relay-status")).toContainText("status: idle");
   await expect(page.getByTestId("bargein-trigger")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect" })).toBeEnabled();
+  // `exact: true` is required: "Connect" is a substring of "Disconnect", and
+  // Playwright's default accessible-name matching is a substring match that
+  // resolves to BOTH buttons (strict-mode violation). Exact keeps the
+  // assertion's meaning identical while removing the ambiguity.
+  await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeEnabled();
 
   expect(consoleErrors, "no console errors during a plain page load").toEqual([]);
 });

@@ -17,7 +17,9 @@ test("the waterfall shows reference bands before audio and measurements after", 
   await expect(summary).toContainText("ref");
   await expect(summary).toContainText("TTFA ref 400-600 ms p50");
 
-  await page.getByRole("button", { name: "Connect" }).click();
+  // `exact: true`: "Connect" is a substring of "Disconnect"; the default
+  // substring match would resolve to both buttons (strict-mode violation).
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(summary).toHaveAttribute("data-measured", "true", { timeout: 20_000 });
   await expect(summary).toContainText("(measured)");
 
