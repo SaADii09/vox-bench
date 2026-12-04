@@ -5,7 +5,7 @@
   "project_path": "C:/Users/saada/Documents/projects-27/vox-bench",
   "overall_status": "in_progress",
   "current_step": 9,
-  "last_updated": "2026-12-04T10:01:11.505Z",
+  "last_updated": "2026-12-04T18:30:00.000Z",
   "updated_by": "worker-vox-bench",
   "steps": [
     {
@@ -128,7 +128,7 @@
         ".github/workflows/ci.yml — YAML parsed (4 jobs: relay-rs, voice-py, web, e2e; push+PR on main)",
         "CI run 47311291816 (push 702749d) — ALL 4 JOBS SUCCESS: relay-rs fmt/clippy/check/test, web typecheck/lint/unit/build, voice-py ruff/mypy/pytest, e2e live Playwright 8/8 specs PASS in GitHub Actions (11.9s, artifacts uploaded 950050 bytes)"
       ],
-      "notes": "CI workflow authored and verified against REAL GitHub Actions runs. Two genuine version-drift defects were found and fixed by CI (both now recorded): (1) the unpinned mypy>=1.11 extra installed mypy 2.4.1 and the workflow initially ran mypy . instead of the verified mypy src gate; (2) FastAPI 0.165.1 (also floating) changed include_router to keep _IncludedRouter wrapper objects, breaking test_stub_routes_are_registered — fixed with a version-agnostic route-path collector verified under BOTH FastAPI 0.115 (local) and 0.165.1 (temp-target install)."
+      "notes": "CI workflow authored and verified against REAL GitHub Actions runs. Three genuine version-drift defects were found and fixed by CI (all now recorded): (1) the unpinned mypy>=1.11 extra installed mypy 2.4.1 and the workflow initially ran mypy . instead of the verified mypy src gate; (2) FastAPI 0.165.1 (also floating) changed include_router to keep _IncludedRouter wrapper objects, breaking test_stub_routes_are_registered — fixed with a version-agnostic route-path collector verified under BOTH FastAPI 0.115 (local) and 0.165.1 (temp-target install); (3) opentelemetry-api floated 0.165-compatible ~1.45 -> 1.46.0 (a FastAPI dependency) and 1.46 changed opentelemetry._logs.get_logger to a 1-positional signature, so FastAPI 0.165.1's telemetry middleware (enabled by default) raises TypeError on EVERY HTTP/WS request — 13/88 tests failed in run 47396126089 (voice-py job). Root cause reproduced locally in a temp venv (fastapi 0.165.1 + opentelemetry-api 1.46.0 exact combo). Fixed at the app layer, NOT by pinning the transitive dep: main.py disables the telemetry middleware via the version-guarded FastAPI(telemetry={tracing:False,metrics:False,logs:False}) kwarg (older FastAPI without the kwarg is untouched). Verified 88/88 under BOTH local FastAPI 0.115.14 AND the temp-venv 0.165.1+OTel 1.46.0 combo; the fix also protects the deployed services' /health, which would have crashed on the same float."
     },
     {
       "step": 9,
