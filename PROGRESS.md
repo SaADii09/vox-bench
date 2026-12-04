@@ -1,6 +1,6 @@
 # Build Progress — VoxBench (`PROGRESS.md`)
 
-> **Status:** `in_progress` · **Current Step:** `3` (complete) → `4` in flight · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
+> **Status:** `in_progress` · **Current Step:** `4` (complete) → `5` in flight · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
 
 | Step | Title | Status | Notes |
 |---:|---|---|---|
@@ -8,6 +8,7 @@
 | 1 | Monorepo Scaffold & Env Templates | `completed` | `scripts/test_all.sh` EXIT 0: cargo fmt/clippy/check/test (1 test), pytest 3, ruff+mypy, npm typecheck/lint/build. Commits d9a9d90→093c2f4. |
 | 2 | Rust Audio Ring-Buffer & Chaos Injector | `completed` | `cargo fmt --check` + `clippy --all-targets -D warnings` + `cargo test`: 19 lib + 1 integration PASS. Ring-buffer drop-oldest, Bernoulli loss, jitter bounds, barge-in latch, StdRng determinism. |
 | 3 | Tokio WebSocket Relay & Axum API | `completed` | 43 tests PASS (33 lib + 10 integration): `/health`, `/ws/stream` (960B PCM + hop metadata frames + drop/jitter/barge-in), `/v1/sessions` CRUD, `/v1/chaos` + barge-in trigger. uuid 1.29.3 added. |
+| 4 | Per-Hop TTFA & Barge-In Chaos Benchmark | `completed` | Real 600-turn sweep (200/scenario, 0/5/15% loss). TTFA p50=p95=p99=500.0ms (VAD 50 + STT/LLM 300 + TTS 150 mock); barge-in p50 1052.8/529.7/529.6ms. Labeled offline-deterministic-mock. `test_all.sh` EXIT 0. |
 | 2 | Rust Audio Ring-Buffer & Chaos Injector | `pending` | |
 | 3 | Tokio WebSocket Relay & Axum API | `pending` | |
 | 4 | Per-Hop TTFA & Barge-In Chaos Benchmark | `pending` | |
