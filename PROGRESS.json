@@ -4,8 +4,8 @@
   "project_title": "VoxBench — Real-Time Voice AI Relay, Jitter Chaos & TTFA Lab",
   "project_path": "C:/Users/saada/Documents/projects-27/vox-bench",
   "overall_status": "in_progress",
-  "current_step": 8,
-  "last_updated": "2026-12-04T09:40:34.796Z",
+  "current_step": 9,
+  "last_updated": "2026-12-04T09:50:02.938Z",
   "updated_by": "worker-vox-bench",
   "steps": [
     {
@@ -129,14 +129,18 @@
         "cargo fmt --check --manifest-path (manifest-path form verified locally)",
         "npx --prefix apps/web playwright --version = 1.65.2 (prefix form verified)"
       ],
-      "notes": ".github/workflows/ci.yml authored by the orchestrator (single-file, mirrors the locally green gate suite exactly): relay-rs (dtolnay/rust-toolchain@stable + Swatinem/rust-cache, fmt/clippy -D warnings/check --locked/test), voice-py (setup-python 3.13, pip install -e .[dev], ruff/mypy/pytest run from services/voice-py working-directory so the pyproject tool configs apply — no root pyproject exists), web (setup-node 24 + npm cache on apps/web/package-lock.json, typecheck/lint/test:unit/build), e2e (needs the three others; installs deps + chromium --with-deps, runs scripts/e2e.sh against the live local stack, uploads playwright-report/test-results/docs/screenshots artifacts). Groq keys intentionally absent — deterministic offline-mock pipeline, zero credentials. Verification in flight: real GitHub Actions run watched via gh after push."
+      "notes": "CI run #1 (47308760357) FAILED: voice-py mypy step — CI installed mypy 2.4.1 via the unpinned >=1.11 extra and my workflow ran mypy . (checking tests/ too, which typeshed+pydantic-settings reject — same 89 errors reproduce locally with mypy .). Fixed: workflow now runs the verified gate python -m mypy src. Run #2 (47309555914): relay-rs + web jobs PASS; voice-py failed pytest with 1/88 on FastAPI 0.165.1 (include_router mounts lack .path) — test fixed (e46edde) and rerun in flight. Docker is not installed locally: Dockerfiles verified by inspection only (recorded honestly, same policy as terraform)."
     },
     {
       "step": 9,
       "name": "Free-First Deploy Manifests & Optional AWS IaC",
-      "status": "pending",
-      "evidence_commands": [],
-      "notes": ""
+      "status": "in_progress",
+      "evidence_commands": [
+        "render.yaml — YAML parsed",
+        "deploy/huggingface/README.md — HF Space card YAML front matter (sdk: docker, app_port: 7860)",
+        "apps/web/vercel.json — JSON parsed"
+      ],
+      "notes": "Manifests authored (free-first, zero credentials): services/relay-rs/Dockerfile (multi-stage rust, binds 0.0.0.0:8080 as main.rs does), services/voice-py/Dockerfile (python:3.13-slim, uvicorn 8000), render.yaml (Render Blueprint: free relay + voice services, /health checks, MOCK_* defaults, GROQ_API_KEY sync:false optional), deploy/huggingface/{Dockerfile,README.md} (Space root layout, VOICE_PORT=7860), apps/web/vercel.json (framework nextjs; rewrites stay in next.config.mjs), docs/DEPLOY.md. infra/aws-optional Terraform from Step 1 unchanged. REAL DEPLOYS NOT EXECUTED — the 5 Go-Live questions to @saadii09/antigravity are still open; manifests deploy as-is once answered. Docker CLI unavailable locally: Dockerfiles verified by inspection (same policy as terraform, recorded honestly)."
     }
   ],
   "test_results": {},
