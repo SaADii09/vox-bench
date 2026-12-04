@@ -5,7 +5,7 @@
   "project_path": "C:/Users/saada/Documents/projects-27/vox-bench",
   "overall_status": "in_progress",
   "current_step": 7,
-  "last_updated": "2026-12-04T08:18:45.553Z",
+  "last_updated": "2026-12-04T09:25:35.721Z",
   "updated_by": "worker-vox-bench",
   "steps": [
     {
@@ -112,11 +112,12 @@
         "npm run typecheck (apps/web) — clean, orchestrator-run",
         "npm run lint (apps/web) — clean, orchestrator-run",
         "npm run test:unit (apps/web) — All unit tests passed",
-        "npm run build (apps/web) — OK, static / + /_not-found",
-        "npx playwright test --list (apps/web) — 7 tests in 7 files, [chromium]",
-        "relay contract re-verify (orchestrator): api/sessions.rs create_session 201 {id, chaos}, bare optional ChaosConfig body; chaos/config.rs packet_loss 0-100 (99% VALID -> spec 05 re-scoped honestly), MAX_JITTER_MS=5000 (true 400 boundary); api/sessions.rs barge-in 204/404"
+        "npm run build (apps/web) — OK",
+        "npx playwright test --list — 8 tests in 8 files",
+        "bash scripts/e2e.sh — EXIT 0, ALL 8 SPECS PASSED (14.9s): real live stack bench relay (port 57011) + uvicorn voice (57013) + next start (3210); HTML report apps/web/playwright-report/index.html",
+        "docs/screenshots/ — 5 real fullPage Playwright PNGs captured against the live stack and visually verified by the orchestrator (01-home empty/ref state, 02-coldstart-banner, 03-connected measured TTFA 500.0/VAD 50.0/STT+LLM 300.0/TTS 150.0, 04-chaos-applied, 05-barge-in armed)"
       ],
-      "notes": "Dispatch 1 DONE+committed e64b7a6 (apps/web scope only, verified by orchestrator): @playwright/test 1.65.2 pinned, playwright.config.ts (no webServer, 1 worker, 45s/test, html+list reporters), e2e/fixtures.ts binary-WS RelayDriver (POST /v1/sessions -> ws://host/ws/stream?session=<id>, 960B frames), e2e/01-07 specs (tolerances TTFA 495-505 / VAD 45-55 / STT+LLM 295-305 / TTS 145-155 ms from the real offline-mock pipeline), DOM test hooks (waterfall-summary data-measured, relay-status, coldstart-banner, waveform/waterfall canvas aria-labels). Subagent deviations verified against relay source and ACCEPTED (no fabrication): response shape {id,chaos}; 99% loss is valid (0-100) so spec 05 asserts jitter_ms 9999 -> 400 + out-of-range notice instead; specs 04/06/07 drive the SAME session the UI joins (?session=<id>) because echoes are per-connection. Dispatch 2 (scripts/e2e.sh + opt-in VOXBENCH_RUN_E2E gate in scripts/test_all.sh) IN FLIGHT; orchestrator then runs the real E2E. | Dispatch 2 DONE+committed dbc003c (scripts/ scope only): scripts/e2e.sh 8-phase orchestrator (playwright install -> debug bench build -> BENCH_PORT poll -> uvicorn offline-mock voice -> .env.local BEFORE next build with ONLY the 3 verified NEXT_PUBLIC_* names -> next start via single node.exe PID -> playwright test with E2E_BASE_URL+E2E_RELAY_URL -> exit code passthrough; .exe binary resolution, pure-bash port parsing, curl polls, idempotent EXIT trap) + test_all.sh opt-in gate (VOXBENCH_RUN_E2E) verified as exactly +5 lines; NEXT_PUBLIC_APP_URL confirmed read NOWHERE (subagent deviation accepted after grep verification). REAL E2E RUN IN FLIGHT by orchestrator (bash scripts/e2e.sh)."
+      "notes": "Dispatch 3 DONE+committed (4afc125, apps/web only) + screenshots committed (beee6f5). Root cause of the 5 E2E failures (found by orchestrator via relay-side tracing + standalone Node drivers, NOT a product bug): RelayDriver.nextMessage resolved on an already-resolved promise whenever the incoming ring buffer held consumed-but-unremoved messages, spinning a microtask chain that starved the Node event loop so in-flight metadata frames were never delivered; fixed with a shared consumed cursor so the waiter only wakes for NEW messages. Also fixed strict-mode locator ambiguity (Connect matched Disconnect by substring) in specs 01/03/07 with exact:true, and scripts/e2e.sh phase 1 now tolerates a stale playwright __dirlock when chromium is verifiably cached. New spec 08 captures real fullPage screenshots (cold-start banner via aborting ONLY the health probe on an isolated page — every data view is live). ws.rs debug instrumentation fully reverted (git diff clean). FINAL GATE SUITE (VOXBENCH_RUN_E2E=true bash scripts/test_all.sh) IN FLIGHT by orchestrator."
     },
     {
       "step": 8,
