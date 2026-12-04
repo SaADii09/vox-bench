@@ -35,3 +35,9 @@ tower = { version = "0.5", features = ["util"] }
 [[bench]]
 name = "criterion_stub"
 harness = false
+
+# Benchmark server: the standard relay router with the virtual mock-latency
+# pipeline armed, an ephemeral loopback port and `POST /bench/shutdown`.
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"

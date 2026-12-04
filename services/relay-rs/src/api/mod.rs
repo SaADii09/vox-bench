@@ -10,6 +10,7 @@ use axum::{Json, Router};
 use serde_json::json;
 
 use crate::chaos::{ChaosConfig, ChaosConfigError, ChaosInjector};
+use crate::relay::virtual_sink::VirtualLatencies;
 use crate::relay::voice_sink::{OfflineEcho, VoiceSink};
 use crate::relay::Session;
 
@@ -37,6 +38,16 @@ pub struct AppState {
     /// their own [`OfflineEcho`] loopback channel, so frames always return
     /// to the session that produced them.
     pub voice_sink: Arc<dyn VoiceSink>,
+    /// Latency profile of the virtual voice pipeline, when it is armed.
+    ///
+    /// `None` (the default) keeps every live connection on the plain
+    /// [`OfflineEcho`] loopback. `Some(...)` — armed by the `bench` binary
+    /// through [`AppState::with_virtual_latencies`] — makes `/ws/stream` bind
+    /// a [`crate::relay::VirtualVoiceSink`], which sleeps the VAD → STT → LLM
+    /// → TTS budget and stamps the hop timestamps before the frame reaches
+    /// the client. The field only selects the *sink*; [`AppState::voice_sink`]
+    /// is untouched and stays the Step 5 hook for `LiveVoiceSink`.
+    pub virtual_latencies: Option<VirtualLatencies>,
 }
 
 impl AppState {
@@ -53,7 +64,17 @@ impl AppState {
                 ChaosConfig::default(),
             ))),
             voice_sink,
+            virtual_latencies: None,
         }
+    }
+
+    /// Arms the virtual (mock-latency) pipeline profile for live connections.
+    ///
+    /// Chainable on [`AppState::new`] and [`AppState::with_voice_sink`]; the
+    /// default `None` leaves the [`OfflineEcho`] loopback path in place.
+    pub fn with_virtual_latencies(mut self, virtual_latencies: Option<VirtualLatencies>) -> Self {
+        self.virtual_latencies = virtual_latencies;
+        self
     }
 }
 
@@ -68,8 +89,15 @@ impl Default for AppState {
 /// The state type is applied eagerly via [`Router::with_state`] (axum 0.7
 /// pattern): the returned router is `Router<()>`, ready for `axum::serve`.
 pub fn router() -> Router {
-    let state = AppState::default();
+    router_with_state(AppState::default())
+}
 
+/// Builds the same router around an explicit [`AppState`].
+///
+/// The `bench` binary needs the standard route table with the virtual sink
+/// profile armed, so it builds the relay state itself and hands it here; the
+/// route set is byte-for-byte the one [`router`] serves.
+pub fn router_with_state(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health::health))
         .route("/ws/stream", get(crate::relay::ws::ws_stream))
@@ -109,6 +137,32 @@ mod tests {
 
     use super::*;
     use crate::audio::{AudioFrame, BYTES_PER_FRAME};
+    use crate::relay::virtual_sink::VirtualLatencies;
+
+    #[test]
+    fn virtual_latency_profile_is_unarmed_by_default() {
+        let state = AppState::default();
+        assert_eq!(
+            state.virtual_latencies, None,
+            "the default path binds OfflineEcho"
+        );
+
+        let armed = AppState::new().with_virtual_latencies(Some(VirtualLatencies::default()));
+        assert_eq!(
+            armed.virtual_latencies,
+            Some(VirtualLatencies::default()),
+            "the builder chains off new()"
+        );
+
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let chained = AppState::with_voice_sink(Arc::new(OfflineEcho::new(tx)))
+            .with_virtual_latencies(Some(VirtualLatencies::default()));
+        assert_eq!(
+            chained.virtual_latencies,
+            Some(VirtualLatencies::default()),
+            "the builder chains off with_voice_sink"
+        );
+    }
 
     #[test]
     fn app_state_starts_clean_and_default_chaos() {

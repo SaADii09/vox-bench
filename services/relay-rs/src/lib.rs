@@ -8,3 +8,5 @@ pub mod audio;
 pub mod chaos;
 pub mod relay;
 pub mod timestamp;
+
+pub use relay::{VirtualLatencies, VirtualVoiceSink};

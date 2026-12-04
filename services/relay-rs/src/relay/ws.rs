@@ -27,6 +27,7 @@ use tokio::time::{interval, MissedTickBehavior};
 use crate::api::AppState;
 use crate::audio::{AudioFrame, FrameMetadata, BYTES_PER_FRAME, METADATA_INTERVAL};
 use crate::relay::voice_sink::{OfflineEcho, VoiceSink};
+use crate::relay::VirtualVoiceSink;
 use crate::timestamp::{timestamp_ns, HopTimestamps};
 
 /// Query parameter carrying the target session id.
@@ -107,7 +108,19 @@ async fn run_connection(socket: WebSocket, state: AppState, session_id: String) 
     if let Some(live) = state.sessions.lock().await.get_mut(&session_id) {
         live.tx = outbound_tx.clone();
     }
-    let sink: Arc<dyn VoiceSink> = Arc::new(OfflineEcho::new(outbound_tx));
+    // The barge-in stop marker is relay-generated control traffic rather than
+    // an audio frame, so it keeps its own handle on the same channel: it must
+    // be delivered without paying the sink's stage budget (see
+    // [`emit_barge_in`]).
+    let stop_tx = outbound_tx.clone();
+    // Per-connection sink selection: the plain hermetic loopback unless this
+    // relay is running the benchmark's virtual (mock-latency) pipeline, in
+    // which case frames sleep through the configured VAD/STT/LLM/TTS budget
+    // and come back with the hop timestamps stamped on their metadata.
+    let sink: Arc<dyn VoiceSink> = match state.virtual_latencies {
+        Some(latencies) => Arc::new(VirtualVoiceSink::new(outbound_tx, latencies)),
+        None => Arc::new(OfflineEcho::new(outbound_tx)),
+    };
 
     let mut socket = socket;
     let mut sequence: u64 = 0;
@@ -120,12 +133,7 @@ async fn run_connection(socket: WebSocket, state: AppState, session_id: String) 
             // ---- send path: outbound frames onto the wire ----
             outbound = outbound_rx.recv() => match outbound {
                 Some(frame) if frame.metadata.barge_in_stop_ns.is_some() => {
-                    let hops = HopTimestamps {
-                        ingest_ns: frame.ingest_ns,
-                        // Safe: the guard above proved the option is set.
-                        barge_in_stop_ns: frame.metadata.barge_in_stop_ns.unwrap_or_default(),
-                        ..HopTimestamps::default()
-                    };
+                    let hops = hops_for(&frame);
                     let _ = send_hops(&mut socket, &hops).await;
                     close_and_drain(&mut socket, CLOSE_NORMAL, "barge-in").await;
                     break;
@@ -137,10 +145,7 @@ async fn run_connection(socket: WebSocket, state: AppState, session_id: String) 
                     since_metadata += 1;
                     if since_metadata >= METADATA_INTERVAL {
                         since_metadata = 0;
-                        let hops = HopTimestamps {
-                            ingest_ns: frame.ingest_ns,
-                            ..HopTimestamps::default()
-                        };
+                        let hops = hops_for(&frame);
                         if send_hops(&mut socket, &hops).await.is_err() {
                             break;
                         }
@@ -188,7 +193,7 @@ async fn run_connection(socket: WebSocket, state: AppState, session_id: String) 
                         Decision::BargeIn => {
                             let stop_ns = timestamp_ns();
                             session.record_barge_in_stop(ingest_ns, stop_ns).await;
-                            emit_barge_in(&sink, sequence, ingest_ns, stop_ns).await;
+                            emit_barge_in(&stop_tx, sequence, ingest_ns, stop_ns).await;
                             // The send path flushes the stop metadata and closes.
                             continue;
                         }
@@ -202,7 +207,7 @@ async fn run_connection(socket: WebSocket, state: AppState, session_id: String) 
                             if session.chaos.lock().await.check_barge_in() {
                                 let stop_ns = timestamp_ns();
                                 session.record_barge_in_stop(ingest_ns, stop_ns).await;
-                                emit_barge_in(&sink, sequence, ingest_ns, stop_ns).await;
+                                emit_barge_in(&stop_tx, sequence, ingest_ns, stop_ns).await;
                                 continue;
                             }
                             let frame =
@@ -240,13 +245,38 @@ async fn run_connection(socket: WebSocket, state: AppState, session_id: String) 
     state.sessions.lock().await.remove(&session_id);
 }
 
+/// Projects one forwarded frame onto the wire hop representation.
+///
+/// [`HopTimestamps`] spells "hop not observed" as `0` while
+/// [`FrameMetadata`] spells it as `None`, so an unstamped field stays zero.
+/// The default [`OfflineEcho`] loopback therefore emits exactly the JSON it
+/// always did, while a frame that came back through
+/// [`crate::relay::VirtualVoiceSink`] carries its VAD / first-token /
+/// first-audio stamps to the client (and into the benchmark's TTFA sums).
+fn hops_for(frame: &AudioFrame) -> HopTimestamps {
+    HopTimestamps {
+        ingest_ns: frame.ingest_ns,
+        vad_end_ns: frame.metadata.vad_end_ns.unwrap_or_default(),
+        first_token_ns: frame.metadata.first_token_ns.unwrap_or_default(),
+        first_audio_ns: frame.metadata.first_audio_ns.unwrap_or_default(),
+        barge_in_stop_ns: frame.metadata.barge_in_stop_ns.unwrap_or_default(),
+    }
+}
+
 /// Queues the barge-in stop marker that ends the stream.
 ///
 /// The stop travels in-band as [`FrameMetadata::barge_in_stop_ns`] on an
 /// empty outbound frame, so the send path (which owns the socket) can emit
 /// the final metadata frame and close without a second channel.
+///
+/// The marker is written straight onto the session's outbound channel rather
+/// than through [`VoiceSink`]: it is not audio, so it must not inherit the
+/// sink's stage budget (a stop marker delayed by the benchmark's 500 ms mock
+/// pipeline would turn every client-side barge-in measurement into a
+/// pipeline-latency number). With the default [`OfflineEcho`] both routes are
+/// the same channel, so the observable behaviour is unchanged.
 async fn emit_barge_in(
-    sink: &Arc<dyn VoiceSink>,
+    stop_tx: &mpsc::UnboundedSender<AudioFrame>,
     sequence: u64,
     ingest_ns: u64,
     barge_in_stop_ns: u64,
@@ -260,11 +290,11 @@ async fn emit_barge_in(
             ..FrameMetadata::default()
         },
     };
-    if let Err(error) = sink.send(marker).await {
-        // The loopback is gone: the connection is already unwritable, so
+    if let Err(error) = stop_tx.send(marker) {
+        // The channel is gone: the connection is already unwritable, so
         // dropping the marker only means the close frame carries no stop
         // timestamp. The hop log still records it.
-        tracing::debug!("barge-in marker could not be queued: {error}");
+        tracing::debug!("barge-in marker could not be queued: {error:?}");
     }
 }
 
@@ -310,7 +340,10 @@ async fn close_and_drain(socket: &mut WebSocket, code: CloseCode, reason: &'stat
 
 #[cfg(test)]
 mod tests {
+    use bytes::Bytes;
+
     use super::*;
+    use crate::audio::BYTES_PER_FRAME;
 
     fn params(pairs: &[(&str, &str)]) -> HashMap<String, String> {
         pairs
@@ -336,5 +369,53 @@ mod tests {
 
         let empty = params(&[(SESSION_QUERY_PARAM, "")]);
         assert_eq!(session_id_from(&empty), None, "empty session param");
+    }
+
+    /// One outbound frame as [`OfflineEcho`] hands it over: nothing stamped.
+    fn plain_frame(sequence: u64, ingest_ns: u64) -> AudioFrame {
+        AudioFrame::new(sequence, Bytes::from(vec![0u8; BYTES_PER_FRAME]), ingest_ns)
+    }
+
+    #[test]
+    fn hops_for_keeps_the_default_loopback_wire_shape() {
+        let hops = hops_for(&plain_frame(4, 12_345));
+        assert_eq!(
+            hops,
+            HopTimestamps {
+                ingest_ns: 12_345,
+                ..HopTimestamps::default()
+            },
+            "an unstamped frame emits ingest only, exactly as before"
+        );
+    }
+
+    #[test]
+    fn hops_for_carries_sink_stamped_hops() {
+        // The default mock profile: 50 ms VAD, then 100 + 200 ms STT/LLM,
+        // then 150 ms TTS — a 500 ms end-to-end budget.
+        let ingest_ns = 1_000_000_000u64;
+        let mut frame = plain_frame(1, ingest_ns);
+        frame.metadata.vad_end_ns = Some(ingest_ns + 50_000_000);
+        frame.metadata.first_token_ns = Some(ingest_ns + 350_000_000);
+        frame.metadata.first_audio_ns = Some(ingest_ns + 500_000_000);
+
+        let hops = hops_for(&frame);
+        assert_eq!(hops.ingest_ns, ingest_ns);
+        assert_eq!(hops.vad_end_ns, ingest_ns + 50_000_000);
+        assert_eq!(hops.first_token_ns, ingest_ns + 350_000_000);
+        assert_eq!(hops.first_audio_ns, ingest_ns + 500_000_000);
+        // TTFA over the wire: 500 ms for the default mock profile.
+        assert_eq!((hops.first_audio_ns - hops.ingest_ns) / 1_000_000, 500);
+    }
+
+    #[test]
+    fn hops_for_carries_the_barge_in_stop_timestamp() {
+        let mut frame = plain_frame(2, 3_000);
+        frame.metadata.barge_in_stop_ns = Some(7_000);
+
+        let hops = hops_for(&frame);
+        assert_eq!(hops.ingest_ns, 3_000);
+        assert_eq!(hops.barge_in_stop_ns, 7_000);
+        assert_eq!(hops.vad_end_ns, 0, "no VAD hop on a stop marker");
     }
 }
