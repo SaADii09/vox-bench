@@ -1,20 +1,20 @@
 # VoxBench Benchmark Report
 
-- **Generated:** 2026-12-04T00:00:00Z (from results file `results.json`)
+- **Generated:** 2026-12-04T01:12:11Z (from results file `results.json`)
 - **Results source:** `results.json`
 - **Schema version:** 1
-- **Run status:** placeholder
-- **Status note:** Offline-mock-only scaffold: chaos config, seeds and run counts are real; every latency measurement is null until Steps 2-3 land. Trusted input for STEPS.md Step 4 (200 runs per scenario).
+- **Run status:** completed
+- **Status note:** Offline-deterministic-mock run against local bench binary. All measurements from actual runs; mode=offline-deterministic-mock.
 
-> **Honesty notice:** this report is generated from `benchmarks/results.json` by `harness/report.py`. Every value marked `TBD` is unmeasured — the offline-mock scaffold never fabricates numbers. STEPS.md Step 4 fills in the 200-run sweep per scenario.
+> **Honesty notice:** this report is generated from `benchmarks/results.json` by `harness/report.py`. Every value marked `TBD` is unmeasured — the offline-mock scaffold never fabricates numbers. All recorded values come from real runs (environment.mode: offline-deterministic-mock), never from live external APIs.
 
 ## Executive Summary
 
 | Scenario | Packet Loss | Runs | TTFA p50 (ms) | TTFA p95 (ms) | TTFA p99 (ms) | Barge-in p50 (ms) | Barge-in p95 (ms) | Run Status |
 |---|---|---|---|---|---|---|---|---|
-| packet_loss_0 | 0% | TBD | TBD | TBD | TBD | TBD | TBD | not run yet |
-| packet_loss_5 | 5% | TBD | TBD | TBD | TBD | TBD | TBD | not run yet |
-| packet_loss_15 | 15% | TBD | TBD | TBD | TBD | TBD | TBD | not run yet |
+| packet_loss_0 | 0% | 200/200 | 500.0 | 500.0 | 500.0 | 1052.8 | 2112.4 | completed |
+| packet_loss_5 | 5% | 200/200 | 500.0 | 500.0 | 500.0 | 529.7 | 2119.6 | completed |
+| packet_loss_15 | 15% | 200/200 | 500.0 | 500.0 | 500.0 | 529.6 | 2118.1 | completed |
 
 ## Scenario Sections
 
@@ -22,19 +22,67 @@
 
 Baseline: clean network path, 0% injected packet loss, no jitter.
 
-**Status: not run yet.** No runs recorded for this scenario.
+- Runs: 200/200 · Packet loss: 0% · Jitter: 0 ms · Barge-in: enabled · Seed: 0
+
+| Metric | p50 (ms) | p95 (ms) | p99 (ms) | mean (ms) | stdev (ms) | samples |
+|---|---|---|---|---|---|---|
+| TTFA (total time-to-first-audio) | 500.0 | 500.0 | 500.0 | 500.0 | 0.0 | 180 |
+| Barge-in stop latency | 1052.8 | 2112.4 | 2112.7 | 1106.2 | 566.4 | 20 |
+
+#### Per-Hop Breakdown
+
+| Hop | p50 (ms) | p95 (ms) | p99 (ms) | mean (ms) | stdev (ms) | samples |
+|---|---|---|---|---|---|---|
+| Relay Ingest (`relay_ingest_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
+| VAD (`vad_ms`) | 50.0 | 50.0 | 50.0 | 50.0 | 0.0 | 180 |
+| STT (`stt_ms`) | 300.0 | 300.0 | 300.0 | 300.0 | 0.0 | 180 |
+| LLM First Token (`llm_first_token_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
+| TTS First Audio (`tts_first_audio_ms`) | 150.0 | 150.0 | 150.0 | 150.0 | 0.0 | 180 |
+| Relay Egress (`relay_egress_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
 
 ### packet_loss_5
 
 Mild degradation: 5% injected packet loss with 5 ms jitter.
 
-**Status: not run yet.** No runs recorded for this scenario.
+- Runs: 200/200 · Packet loss: 5% · Jitter: 5 ms · Barge-in: enabled · Seed: 5
+
+| Metric | p50 (ms) | p95 (ms) | p99 (ms) | mean (ms) | stdev (ms) | samples |
+|---|---|---|---|---|---|---|
+| TTFA (total time-to-first-audio) | 500.0 | 500.0 | 500.0 | 500.0 | 0.0 | 180 |
+| Barge-in stop latency | 529.7 | 2119.6 | 2124.3 | 1082.0 | 677.0 | 20 |
+
+#### Per-Hop Breakdown
+
+| Hop | p50 (ms) | p95 (ms) | p99 (ms) | mean (ms) | stdev (ms) | samples |
+|---|---|---|---|---|---|---|
+| Relay Ingest (`relay_ingest_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
+| VAD (`vad_ms`) | 50.0 | 50.0 | 50.0 | 50.0 | 0.0 | 180 |
+| STT (`stt_ms`) | 300.0 | 300.0 | 300.0 | 300.0 | 0.0 | 180 |
+| LLM First Token (`llm_first_token_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
+| TTS First Audio (`tts_first_audio_ms`) | 150.0 | 150.0 | 150.0 | 150.0 | 0.0 | 180 |
+| Relay Egress (`relay_egress_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
 
 ### packet_loss_15
 
 Worst-case stress: 15% injected packet loss with 15 ms jitter (chaos slider max).
 
-**Status: not run yet.** No runs recorded for this scenario.
+- Runs: 200/200 · Packet loss: 15% · Jitter: 15 ms · Barge-in: enabled · Seed: 15
+
+| Metric | p50 (ms) | p95 (ms) | p99 (ms) | mean (ms) | stdev (ms) | samples |
+|---|---|---|---|---|---|---|
+| TTFA (total time-to-first-audio) | 500.0 | 500.0 | 500.0 | 500.0 | 0.0 | 180 |
+| Barge-in stop latency | 529.6 | 2118.1 | 2118.9 | 844.1 | 526.9 | 20 |
+
+#### Per-Hop Breakdown
+
+| Hop | p50 (ms) | p95 (ms) | p99 (ms) | mean (ms) | stdev (ms) | samples |
+|---|---|---|---|---|---|---|
+| Relay Ingest (`relay_ingest_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
+| VAD (`vad_ms`) | 50.0 | 50.0 | 50.0 | 50.0 | 0.0 | 180 |
+| STT (`stt_ms`) | 300.0 | 300.0 | 300.0 | 300.0 | 0.0 | 180 |
+| LLM First Token (`llm_first_token_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
+| TTS First Audio (`tts_first_audio_ms`) | 150.0 | 150.0 | 150.0 | 150.0 | 0.0 | 180 |
+| Relay Egress (`relay_egress_ms`) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 180 |
 
 ## Reference Bands and VoxBench Targets
 
@@ -81,14 +129,15 @@ rm -f data/smoke.json data/smoke.md
 
 | Field | Value |
 |---|---|
-| cpu | TBD |
+| cpu | Intel64 Family 6 Model 158 Stepping 9, GenuineIntel |
 | os | Windows-11-10.0.22631-SP0 |
 | python | 3.13.1 |
 | rustc | rustc 1.99.1 (58cf8f9c3 2026-10-13) |
 | cargo | cargo 1.99.1 (5f94df478 2026-08-27) |
 | node | v26.14.0 |
 | npm | 11.19.0 |
-| notes | cpu=TBD: benchmark host not pinned until the Step 4 run; uninstalled toolchains report TBD instead of being invented. Toolchain versions verified on the scaffold host 2026-12-04. |
+| notes | cpu=TBD when platform.processor() returns empty; uninstalled toolchains report TBD instead of being invented. |
+| mode | offline-deterministic-mock |
 
 ---
 

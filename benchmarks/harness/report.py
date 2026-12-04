@@ -118,7 +118,8 @@ def render_report(document: dict[str, Any], input_path: Path) -> str:
         "> **Honesty notice:** this report is generated from "
         "`benchmarks/results.json` by `harness/report.py`. Every value marked "
         "`TBD` is unmeasured — the offline-mock scaffold never fabricates "
-        "numbers. STEPS.md Step 4 fills in the 200-run sweep per scenario."
+        "numbers. All recorded values come from real runs (environment.mode: "
+        "offline-deterministic-mock), never from live external APIs."
     )
     lines.append("")
 

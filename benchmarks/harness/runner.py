@@ -168,6 +168,7 @@ def _environment() -> dict[str, Any]:
     cpu = platform.processor() or "TBD"
     return {
         "cpu": cpu,
+        "mode": "offline-deterministic-mock",
         "os": platform.platform(),
         "python": platform.python_version(),  # verified in-process
         "rustc": _tool_version(["rustc", "--version"]),
