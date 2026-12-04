@@ -5,7 +5,7 @@
   "project_path": "C:/Users/saada/Documents/projects-27/vox-bench",
   "overall_status": "in_progress",
   "current_step": 7,
-  "last_updated": "2026-12-04T07:42:16.114Z",
+  "last_updated": "2026-12-04T08:18:45.553Z",
   "updated_by": "worker-vox-bench",
   "steps": [
     {
@@ -116,7 +116,7 @@
         "npx playwright test --list (apps/web) — 7 tests in 7 files, [chromium]",
         "relay contract re-verify (orchestrator): api/sessions.rs create_session 201 {id, chaos}, bare optional ChaosConfig body; chaos/config.rs packet_loss 0-100 (99% VALID -> spec 05 re-scoped honestly), MAX_JITTER_MS=5000 (true 400 boundary); api/sessions.rs barge-in 204/404"
       ],
-      "notes": "Dispatch 1 DONE+committed e64b7a6 (apps/web scope only, verified by orchestrator): @playwright/test 1.65.2 pinned, playwright.config.ts (no webServer, 1 worker, 45s/test, html+list reporters), e2e/fixtures.ts binary-WS RelayDriver (POST /v1/sessions -> ws://host/ws/stream?session=<id>, 960B frames), e2e/01-07 specs (tolerances TTFA 495-505 / VAD 45-55 / STT+LLM 295-305 / TTS 145-155 ms from the real offline-mock pipeline), DOM test hooks (waterfall-summary data-measured, relay-status, coldstart-banner, waveform/waterfall canvas aria-labels). Subagent deviations verified against relay source and ACCEPTED (no fabrication): response shape {id,chaos}; 99% loss is valid (0-100) so spec 05 asserts jitter_ms 9999 -> 400 + out-of-range notice instead; specs 04/06/07 drive the SAME session the UI joins (?session=<id>) because echoes are per-connection. Dispatch 2 (scripts/e2e.sh + opt-in VOXBENCH_RUN_E2E gate in scripts/test_all.sh) IN FLIGHT; orchestrator then runs the real E2E."
+      "notes": "Dispatch 1 DONE+committed e64b7a6 (apps/web scope only, verified by orchestrator): @playwright/test 1.65.2 pinned, playwright.config.ts (no webServer, 1 worker, 45s/test, html+list reporters), e2e/fixtures.ts binary-WS RelayDriver (POST /v1/sessions -> ws://host/ws/stream?session=<id>, 960B frames), e2e/01-07 specs (tolerances TTFA 495-505 / VAD 45-55 / STT+LLM 295-305 / TTS 145-155 ms from the real offline-mock pipeline), DOM test hooks (waterfall-summary data-measured, relay-status, coldstart-banner, waveform/waterfall canvas aria-labels). Subagent deviations verified against relay source and ACCEPTED (no fabrication): response shape {id,chaos}; 99% loss is valid (0-100) so spec 05 asserts jitter_ms 9999 -> 400 + out-of-range notice instead; specs 04/06/07 drive the SAME session the UI joins (?session=<id>) because echoes are per-connection. Dispatch 2 (scripts/e2e.sh + opt-in VOXBENCH_RUN_E2E gate in scripts/test_all.sh) IN FLIGHT; orchestrator then runs the real E2E. | Dispatch 2 DONE+committed dbc003c (scripts/ scope only): scripts/e2e.sh 8-phase orchestrator (playwright install -> debug bench build -> BENCH_PORT poll -> uvicorn offline-mock voice -> .env.local BEFORE next build with ONLY the 3 verified NEXT_PUBLIC_* names -> next start via single node.exe PID -> playwright test with E2E_BASE_URL+E2E_RELAY_URL -> exit code passthrough; .exe binary resolution, pure-bash port parsing, curl polls, idempotent EXIT trap) + test_all.sh opt-in gate (VOXBENCH_RUN_E2E) verified as exactly +5 lines; NEXT_PUBLIC_APP_URL confirmed read NOWHERE (subagent deviation accepted after grep verification). REAL E2E RUN IN FLIGHT by orchestrator (bash scripts/e2e.sh)."
     },
     {
       "step": 8,
