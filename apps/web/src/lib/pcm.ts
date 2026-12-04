@@ -41,3 +41,28 @@ export function clamp(value: number, lo: number, hi: number): number {
   if (value > hi) return hi;
   return value;
 }
+
+/**
+ * Render one deterministic 20 ms audit frame of a `freqHz` sine as the
+ * 960-byte little-endian PCM16 payload the relay's `/ws/stream` expects.
+ *
+ * The relay echoes whatever it ingests, so the tone doubles as a probe: the
+ * oscilloscope shows the frame coming back and the hop metadata that travels
+ * with it is what the TTFA waterfall measures.
+ */
+export function renderSineFrame(
+  freqHz: number,
+  amplitude = 0.5,
+  sampleRateHz = 24_000,
+): Uint8Array {
+  const bytes = new Uint8Array(AUDIO_FRAME_BYTES);
+  const view = new DataView(bytes.buffer);
+  const gain = Math.round(clamp(amplitude, 0, 1) * 32767);
+  for (let i = 0; i < AUDIO_FRAME_SAMPLES; i += 1) {
+    const sample = Math.round(
+      (Math.sin((2 * Math.PI * freqHz * i) / sampleRateHz) * gain),
+    );
+    view.setInt16(i * 2, clamp(sample, -32768, 32767), true);
+  }
+  return bytes;
+}

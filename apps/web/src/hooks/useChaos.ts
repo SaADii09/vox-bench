@@ -1,85 +1,85 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { getChaos, patchChaos, type ChaosResponse } from "@/lib/api";
 import {
-  getChaos,
-  patchChaos,
-  triggerBargeIn as apiTriggerBargeIn,
-  type ChaosResponse,
-} from "@/lib/api";
+  PANEL_JITTER_MAX_MS,
+  PANEL_PACKET_LOSS_MAX,
+  type ChaosConfig,
+} from "@/lib/types";
+
+/** How often the panel re-reads the relay's global chaos config (ms). */
+const CHAOS_POLL_MS = 2_000;
 
 export interface UseChaosResult {
-  /** Current chaos config. */
+  /** Current chaos config as stored by the relay, or null before the first read. */
   config: ChaosResponse | null;
-  /** Whether the chaos request is in-flight. */
-  loading: boolean;
-  /** Error message from the last failed request, or null. */
+  /** Whether the last chaos request failed (e.g. the relay's 400 rejection). */
   error: string | null;
-  /** Refresh the chaos state from the server. */
+  /** Reload the live config from the relay. */
   refresh: () => Promise<void>;
-  /** Apply a partial chaos config patch. */
-  applyPatch: (partial: Partial<ChaosResponse>) => Promise<void>;
-  /** Trigger a barge-in interruption. */
-  triggerBargeIn: (sessionId: string) => Promise<{ accepted: boolean; ingest_ns: number; stop_ns: number } | null>;
+  /** Push a full config to the relay; surfaces the relay's error on 400. */
+  apply: (config: ChaosConfig) => Promise<void>;
 }
 
-/** Hook for deterministic chaos controls (wired to /api/relay/v1/chaos). */
-export function useChaos(sessionId?: string): UseChaosResult {
+/**
+ * Honest wording for a stored config the panel cannot express: the relay's
+ * limits are wider (0-100% loss, 0-5000 ms jitter) than the instrument's
+ * sliders, and other clients can PATCH the global config at any time. This is
+ * an out-of-range notice, not a relay rejection.
+ */
+function outOfRangeNote(config: ChaosResponse): string | null {
+  if (config.packet_loss_pct > PANEL_PACKET_LOSS_MAX || config.packet_loss_pct < 0) {
+    return `Relay is running packet loss ${config.packet_loss_pct}%, outside this panel's ${PANEL_PACKET_LOSS_MAX}% slider range`;
+  }
+  if (config.jitter_ms > PANEL_JITTER_MAX_MS || config.jitter_ms < 0) {
+    return `Relay is running ${config.jitter_ms} ms jitter, outside this panel's ${PANEL_JITTER_MAX_MS} ms slider range`;
+  }
+  return null;
+}
+
+/** Hook for the deterministic chaos controls (wired to /api/relay/v1/chaos). */
+export function useChaos(): UseChaosResult {
   const [config, setConfig] = useState<ChaosResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!sessionId) return;
-    setLoading(true);
-    setError(null);
     try {
-      const result = await getChaos({ session_id: sessionId });
-      setConfig(result);
+      setConfig(await getChaos());
+      setRequestError(null);
     } catch (e) {
-      setError((e as Error).message ?? "unknown error");
-    } finally {
-      setLoading(false);
+      setRequestError((e as Error).message ?? "unknown error");
     }
-  }, [sessionId]);
+  }, []);
 
-  const applyPatch = useCallback(
-    async (partial: Partial<ChaosResponse>): Promise<void> => {
-      if (!sessionId) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const result = await patchChaos({ session_id: sessionId }, partial);
-        setConfig(result.config);
-      } catch (e) {
-        setError((e as Error).message ?? "unknown error");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [sessionId]
-  );
+  const apply = useCallback(async (next: ChaosConfig): Promise<void> => {
+    try {
+      setConfig(await patchChaos(next));
+      setRequestError(null);
+    } catch (e) {
+      setRequestError((e as Error).message ?? "unknown error");
+    }
+  }, []);
 
-  const triggerBargeIn = useCallback(
-    async (sid: string): Promise<{ accepted: boolean; ingest_ns: number; stop_ns: number } | null> => {
-      if (!sid) return null;
-      setLoading(true);
-      setError(null);
-      try {
-        const result = await apiTriggerBargeIn({ session_id: sid });
-        setConfig(
-          result ? { ...config, barge_in_enabled: result.accepted } as ChaosResponse : config,
-        );
-        return result;
-      } catch (e) {
-        setError((e as Error).message ?? "unknown error");
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [config]
-  );
+  // Keep the panel in sync with the relay: another bench client can replace
+  // the global config at any moment, and this dashboard shows what is live.
+  // The first read is deferred a tick so the state update is never
+  // synchronous with the effect (no cascading render).
+  useEffect(() => {
+    const first = window.setTimeout(() => {
+      void refresh();
+    }, 0);
+    const id = window.setInterval(() => {
+      void refresh();
+    }, CHAOS_POLL_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [refresh]);
 
-  return { config, loading, error, refresh, applyPatch, triggerBargeIn };
+  // A relay rejection wins; otherwise an out-of-panel-range stored value.
+  const error = requestError ?? (config ? outOfRangeNote(config) : null);
+
+  return { config, error, refresh, apply };
 }

@@ -1,28 +1,43 @@
 /**
- * Typed API wrappers for VoxBench relay & voice endpoints.
+ * Typed API wrappers for the VoxBench relay endpoints.
  *
- * HTTP API calls go through Next.js rewrites:
- *   /api/relay/*  →  NEXT_PUBLIC_RELAY_URL/:path*
- *   /api/voice/*  →  NEXT_PUBLIC_VOICE_URL/:path*
+ * All HTTP calls go through the Next.js rewrites declared in
+ * `next.config.mjs`, so the browser bundle needs no relay origin:
  *
- * All functions are designed for the browser (no Node fs, no fetch
- * dependencies — we use the native fetch API available in the Next.js
- * runtime and browser environments).
+ *   /api/relay/*  ->  NEXT_PUBLIC_RELAY_URL/:path*
+ *   /api/voice/*  ->  NEXT_PUBLIC_VOICE_URL/:path*
+ *
+ * The shapes below mirror `services/relay-rs/src/api/*` — verify against that
+ * code, not against this file, when either side changes.
  */
 
-/** Response from POST /api/relay/v1/sessions */
+import type { ChaosConfig } from "@/lib/types";
+
+/** Response of `POST /api/relay/v1/sessions` (201). */
 export interface SessionCreated {
-  /** Server-assigned session identifier. */
-  session_id: string;
-  /** WebSocket URL the client should connect to (includes ?session=<id>). */
-  ws_url: string;
+  /** Server-assigned session id to carry in `/ws/stream?session=<id>`. */
+  id: string;
+  /** Effective chaos configuration the session was opened with. */
+  chaos: ChaosConfig;
 }
 
-/** Response from GET /api/relay/v1/chaos */
+/** Response of `GET /api/relay/v1/sessions` (an array of these). */
+export interface SessionSummary {
+  /** Session id. */
+  id: string;
+  /** Creation time in nanoseconds since process start. */
+  created_at: number;
+  /** Active chaos configuration. */
+  chaos: ChaosConfig;
+  /** Ingested frames recorded so far. */
+  hops: number;
+}
+
+/** Live chaos configuration (`GET`/`PATCH /api/relay/v1/chaos`). */
 export interface ChaosResponse {
-  /** Current packet-loss percentage (0-15). */
+  /** Current packet-loss percentage (0–100 at the relay, 0–15 in the panel). */
   packet_loss_pct: number;
-  /** Current jitter in milliseconds (0-500). */
+  /** Current jitter in milliseconds (0–5000 at the relay). */
   jitter_ms: number;
   /** Whether barge-in is enabled. */
   barge_in_enabled: boolean;
@@ -30,158 +45,167 @@ export interface ChaosResponse {
   seed: number;
 }
 
-/** Response from PATCH /api/relay/v1/chaos */
-export interface ChaosPatchResponse {
-  success: boolean;
-  /** Updated chaos config after the patch. */
-  config: ChaosResponse;
-}
-
-/** Response from POST /api/relay/v1/chaos/barge-in */
-export interface BargeInResponse {
-  /** Whether the barge-in was accepted. */
-  accepted: boolean;
-  /** Ingest timestamp (ns) at the moment barge-in fired. */
-  ingest_ns: number;
-  /** Stop timestamp (ns) when barge-in was terminated. */
-  stop_ns: number;
-}
-
-/** Response from GET /api/voice/health or similar health probe. */
+/**
+ * Health probe result (`GET /api/voice/health`).
+ *
+ * The relay/voice `/health` endpoints answer `{"status": "ok", ...}`, so
+ * `healthy` is derived (HTTP ok AND status === "ok"); `checked_at` is the
+ * client-side probe instant (ns since epoch), never a fabricated server stamp.
+ */
 export interface HealthResponse {
   /** Whether the service is considered healthy. */
   healthy: boolean;
-  /** Human-readable status message. */
+  /** Human-readable status from the probe. */
   status: string;
-  /** Timestamp of the health check (ns). */
+  /** Client-side probe timestamp in nanoseconds since the epoch. */
   checked_at: number;
 }
 
-/** Query parameters for session creation. */
-export interface CreateSessionParams {
-  /** Optional caller label/name. */
-  label?: string;
+/** Error thrown by the wrappers below; `status` is the HTTP status code. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
 }
 
-/** Query parameters for chaos status check. */
-export interface ChaosCheckParams {
-  /** Session ID to check chaos state for. */
-  session_id: string;
-}
-
-/** Query parameters for barge-in trigger. */
-export interface BargeInParams {
-  /** Session ID to trigger barge-in on. */
-  session_id: string;
+/** Read an error body as text, tolerating an empty body. */
+async function errorText(response: Response): Promise<string> {
+  const text = await response.text().catch(() => "");
+  return text.trim();
 }
 
 /**
  * Create a new relay session.
- * POST /api/relay/v1/sessions
+ * POST /api/relay/v1/sessions — 201 with `{id, chaos}`; 400 on an
+ * out-of-range chaos body.
  */
 export async function createSession(
-  params: CreateSessionParams = {},
+  chaos?: ChaosConfig,
 ): Promise<SessionCreated> {
-  const body = params.label !== undefined ? { label: params.label } : {};
-  const res = await fetch("/api/relay/v1/sessions", {
+  const response = await fetch("/api/relay/v1/sessions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(chaos ?? {}),
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`createSession ${res.status}: ${txt}`);
+  if (!response.ok) {
+    throw new ApiError(
+      `createSession ${response.status}: ${await errorText(response)}`,
+      response.status,
+    );
   }
-  return res.json();
+  return response.json();
 }
 
-/**
- * Get current chaos state for a session.
- * GET /api/relay/v1/chaos?session_id=<id>
- */
-export async function getChaos(params: ChaosCheckParams): Promise<ChaosResponse> {
-  const res = await fetch(
-    `/api/relay/v1/chaos?session_id=${encodeURIComponent(params.session_id)}`,
-    { headers: { Accept: "application/json" } },
-  );
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`getChaos ${res.status}: ${txt}`);
-  }
-  return res.json();
-}
-
-/**
- * Patch chaos config for a session.
- * PATCH /api/relay/v1/chaos?session_id=<id>
- */
-export async function patchChaos(
-  params: ChaosCheckParams,
-  partial: Partial<ChaosResponse>,
-): Promise<ChaosPatchResponse> {
-  const res = await fetch(
-    `/api/relay/v1/chaos?session_id=${encodeURIComponent(params.session_id)}`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(partial),
-    },
-  );
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`patchChaos ${res.status}: ${txt}`);
-  }
-  return res.json();
-}
-
-/**
- * Trigger barge-in for a session.
- * POST /api/relay/v1/chaos/barge-in?session_id=<id>
- */
-export async function triggerBargeIn(
-  params: BargeInParams,
-): Promise<BargeInResponse> {
-  const res = await fetch(
-    `/api/relay/v1/chaos/barge-in?session_id=${encodeURIComponent(params.session_id)}`,
-    { method: "POST" },
-  );
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`triggerBargeIn ${res.status}: ${txt}`);
-  }
-  return res.json();
-}
-
-/**
- * Probe voice/relay health.
- * GET /api/voice/health (or relay health endpoint).
- */
-export async function relayHealth(): Promise<HealthResponse> {
-  const res = await fetch("/api/voice/health", {
+/** List every open relay session. GET /api/relay/v1/sessions. */
+export async function listSessions(): Promise<SessionSummary[]> {
+  const response = await fetch("/api/relay/v1/sessions", {
     headers: { Accept: "application/json" },
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`relayHealth ${res.status}: ${txt}`);
+  if (!response.ok) {
+    throw new ApiError(
+      `listSessions ${response.status}: ${await errorText(response)}`,
+      response.status,
+    );
   }
-  return res.json();
+  return response.json();
 }
 
 /**
- * Probe voice health with a 30-second interval loop.
- * Returns an async generator that yields HealthResponse on each probe,
- * or null on failure (caller can check the `healthy` flag).
+ * Close a relay session. DELETE /api/relay/v1/sessions/{id} — 204 when it
+ * existed (the stream closes with it), 404 otherwise (already closed).
  */
-export async function* useHealthProbe(
-  intervalMs: number = 30_000,
-): AsyncGenerator<HealthResponse | null> {
-  while (true) {
-    try {
-      const health = await relayHealth();
-      yield health;
-    } catch (e) {
-      yield null;
+export async function deleteSession(id: string): Promise<void> {
+  const response = await fetch(`/api/relay/v1/sessions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new ApiError(
+      `deleteSession ${response.status}: ${await errorText(response)}`,
+      response.status,
+    );
+  }
+}
+
+/**
+ * Read the live global chaos config. GET /api/relay/v1/chaos.
+ */
+export async function getChaos(): Promise<ChaosResponse> {
+  const response = await fetch("/api/relay/v1/chaos", {
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new ApiError(
+      `getChaos ${response.status}: ${await errorText(response)}`,
+      response.status,
+    );
+  }
+  return response.json();
+}
+
+/**
+ * Replace the global chaos config. PATCH /api/relay/v1/chaos — the body must
+ * be a full `ChaosConfig`; an out-of-range value answers 400 with
+ * `{error, field}` and leaves the live config untouched. A valid patch is
+ * applied to every open session too, so the sliders reach live streams.
+ * Returns the stored configuration.
+ */
+export async function patchChaos(
+  config: ChaosConfig,
+): Promise<ChaosResponse> {
+  const response = await fetch("/api/relay/v1/chaos", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+  if (!response.ok) {
+    const body = await errorText(response);
+    throw new ApiError(`patchChaos ${response.status}: ${body}`, response.status);
+  }
+  return response.json();
+}
+
+/**
+ * Arm a session's barge-in latch. POST /api/relay/v1/chaos/barge-in with the
+ * JSON body `{session_id}` — 204 when armed, 404 when the session is unknown.
+ * The relay consumes the latch on the next frame it processes for the session.
+ */
+export async function triggerBargeIn(sessionId: string): Promise<void> {
+  const response = await fetch("/api/relay/v1/chaos/barge-in", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+  if (!response.ok) {
+    throw new ApiError(
+      `triggerBargeIn ${response.status}: ${await errorText(response)}`,
+      response.status,
+    );
+  }
+}
+
+/**
+ * Probe the voice service's health. GET /api/voice/health.
+ *
+ * Never throws: a failed probe reports `healthy: false` so the caller can
+ * render the cold-start banner instead of crashing on an unreachable host.
+ */
+export async function relayHealth(): Promise<HealthResponse> {
+  const checked_at = Date.now() * 1_000_000;
+  try {
+    const response = await fetch("/api/voice/health", {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      return { healthy: false, status: `probe failed (HTTP ${response.status})`, checked_at };
     }
-    await new Promise((r) => setTimeout(r, intervalMs));
+    const data = (await response.json()) as { status?: unknown };
+    const status = typeof data.status === "string" ? data.status : "unknown";
+    return { healthy: status === "ok", status, checked_at };
+  } catch {
+    return { healthy: false, status: "probe failed", checked_at };
   }
 }

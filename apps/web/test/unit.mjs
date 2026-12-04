@@ -36,6 +36,23 @@ function computeRms(samples) {
   return Math.sqrt(sum / samples.length);
 }
 
+function clamp(value, lo, hi) {
+  if (value < lo) return lo;
+  if (value > hi) return hi;
+  return value;
+}
+
+function renderSineFrame(freqHz, amplitude = 0.5, sampleRateHz = 24000) {
+  const bytes = new Uint8Array(AUDIO_FRAME_BYTES);
+  const view = new DataView(bytes.buffer);
+  const gain = Math.round(clamp(amplitude, 0, 1) * 32767);
+  for (let i = 0; i < AUDIO_FRAME_SAMPLES; i++) {
+    const sample = Math.round(Math.sin((2 * Math.PI * freqHz * i) / sampleRateHz) * gain);
+    view.setInt16(i * 2, clamp(sample, -32768, 32767), true);
+  }
+  return bytes;
+}
+
 // ----- src/lib/hops.ts (copies) -----
 
 const BAND_REFERENCES = {
@@ -197,6 +214,33 @@ function testDeriveHopDurations() {
   }
 }
 
+function testRenderSineFrame() {
+  // 960 bytes: the exact frame size the relay's /ws/stream accepts.
+  const frame = renderSineFrame(440);
+  if (frame.length !== 960) {
+    throw new Error(`renderSineFrame should return 960 bytes, got ${frame.length}`);
+  }
+  const samples = decodeInt16Frame(frame);
+  if (samples.length !== 480) {
+    throw new Error(`Expected 480 samples, got ${samples.length}`);
+  }
+  // All samples inside [-1, 1] and the frame is not silent.
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i] < -1 || samples[i] > 1) {
+      throw new Error(`Sample ${i} out of range: ${samples[i]}`);
+    }
+  }
+  const rms = computeRms(samples);
+  if (rms <= 0 || rms > 0.5) {
+    throw new Error(`Sine RMS should be positive and bounded, got ${rms}`);
+  }
+  // Deterministic: the same tone renders byte-identical frames.
+  const again = renderSineFrame(440);
+  if (!frame.every((byte, i) => byte === again[i])) {
+    throw new Error("renderSineFrame should be deterministic");
+  }
+}
+
 function testClassifyBand() {
   // < 200 ms -> gold
   if (classifyBand(0) !== "gold") throw new Error("0 ms should be gold");
@@ -228,6 +272,7 @@ function testClassifyBand() {
 function main() {
   testDecodeInt16Frame();
   testComputeRms();
+  testRenderSineFrame();
   testDeriveHopDurations();
   testClassifyBand();
   console.log("All unit tests passed.");

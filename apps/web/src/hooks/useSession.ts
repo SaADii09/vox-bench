@@ -1,42 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { createSession } from "@/lib/api";
+import { useCallback, useState } from "react";
+import { createSession, type SessionCreated } from "@/lib/api";
+import type { ChaosConfig } from "@/lib/types";
 
 export interface SessionInfo {
-  /** Server-assigned session ID. */
+  /** Server-assigned session id (empty until `create` succeeds). */
   sessionId: string;
-  /** WS URL including ?session=<id> (from createSession response). */
-  wsUrl: string;
-  /** Create the session (call on mount or after user input). */
-  create: (label?: string) => Promise<{ session_id: string; ws_url: string } | null>;
+  /** Open a relay session; resolves with the created record or null on failure. */
+  create: (chaos?: ChaosConfig) => Promise<SessionCreated | null>;
 }
 
-/** React hook that creates a relay session and returns the session info. */
+/**
+ * Thin helper that opens a relay session and remembers its id.
+ *
+ * The streaming lifecycle (socket, frames, hop records) lives in `useRelay`;
+ * this hook only covers the `POST /v1/sessions` step.
+ */
 export function useSession(): SessionInfo {
-  const [sessionId, setSessionId] = useState<string>("");
-  const [wsUrl, setWsUrl] = useState<string>("");
+  const [sessionId, setSessionId] = useState("");
 
   const create = useCallback(
-    async (label?: string): Promise<{ session_id: string; ws_url: string } | null> => {
+    async (chaos?: ChaosConfig): Promise<SessionCreated | null> => {
       try {
-        const result = await createSession({ label });
-        if (result?.session_id) {
-          setSessionId(result.session_id);
-          setWsUrl(result.ws_url);
-        }
-        return result ? { session_id: result.session_id, ws_url: result.ws_url } : null;
-      } catch (err) {
-        console.error("voxbench: createSession error", err);
+        const created = await createSession(chaos);
+        setSessionId(created.id);
+        return created;
+      } catch {
         return null;
       }
     },
     [],
   );
 
-  useEffect(() => {
-    // create is called explicitly by the caller, not automatically
-  }, [create]);
-
-  return { sessionId, wsUrl, create };
+  return { sessionId, create };
 }

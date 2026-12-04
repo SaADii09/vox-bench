@@ -4,13 +4,23 @@ import { useEffect, useRef } from "react";
 
 const HEIGHT = 200;
 
+export interface WaveformCanvasProps {
+  /**
+   * Latest 20 ms PCM frame echoed back by the relay (480 float samples in
+   * [-1, 1]), or null before the first one. Nothing is synthesized: with no
+   * live frame the canvas keeps its explicit "no signal" state so it can never
+   * be mistaken for a measurement.
+   */
+  frame?: Float32Array | null;
+}
+
 /**
- * Oscilloscope placeholder. Step 2 feeds decoded PCM frames here; until then
- * this renders a dimmed zero-signal baseline and an explicit "no signal"
- * caption — no synthetic waveform is drawn, so nothing here can be mistaken
- * for a measurement.
+ * Oscilloscope. With no live frame it renders a dimmed zero-signal baseline
+ * and an explicit "no live audio" caption — no synthetic waveform is drawn.
+ * Once the relay echoes a frame, that frame's samples are drawn so the panel
+ * shows what actually came back over the wire.
  */
-export default function WaveformCanvas() {
+export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number>(0);
 
@@ -45,6 +55,29 @@ export default function WaveformCanvas() {
       }
       ctx.stroke();
 
+      if (frame && frame.length > 0) {
+        // Zero-signal baseline first, then the echoed samples on top.
+        ctx.strokeStyle = "rgba(76, 194, 255, 0.35)";
+        ctx.lineWidth = Math.max(1, Math.floor(dpr));
+        ctx.beginPath();
+        ctx.moveTo(0, mid);
+        ctx.lineTo(width, mid);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#4cc2ff";
+        ctx.lineWidth = Math.max(1, Math.floor(dpr));
+        ctx.beginPath();
+        const amplitude = Math.floor(HEIGHT * dpr * 0.4);
+        for (let i = 0; i < frame.length; i += 1) {
+          const x = Math.floor((width * i) / (frame.length - 1));
+          const y = mid - Math.round(frame[i] * amplitude);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        return;
+      }
+
       // Zero-signal baseline.
       ctx.strokeStyle = "rgba(76, 194, 255, 0.55)";
       ctx.lineWidth = Math.max(1, Math.floor(dpr));
@@ -58,7 +91,7 @@ export default function WaveformCanvas() {
       ctx.font = `${Math.max(10, Math.floor(13 * dpr))}px ui-monospace, Menlo, Consolas, monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("no live audio — awaiting relay frames (Step 2)", width / 2, mid - 16 * dpr);
+      ctx.fillText("no live audio — awaiting relay frames", width / 2, mid - 16 * dpr);
     };
 
     draw();
@@ -73,7 +106,7 @@ export default function WaveformCanvas() {
       observer.disconnect();
       cancelAnimationFrame(frameRef.current);
     };
-  }, []);
+  }, [frame]);
 
   return (
     <canvas
@@ -81,7 +114,11 @@ export default function WaveformCanvas() {
       className="waveform__canvas"
       data-testid="waveform-canvas"
       role="img"
-      aria-label="Oscilloscope placeholder: no live audio, awaiting relay frames"
+      aria-label={
+        frame
+          ? "Oscilloscope: latest 20 ms PCM frame echoed back by the relay"
+          : "Oscilloscope: no live audio, awaiting relay frames"
+      }
       style={{ height: `${HEIGHT}px` }}
     />
   );

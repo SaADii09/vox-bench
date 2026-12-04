@@ -6,7 +6,11 @@
  */
 "use client";
 
+import { useEffect } from "react";
 import { useHealth } from "@/hooks/useHealth";
+
+/** Re-probe cadence while the dashboard is open (ms). */
+const PROBE_INTERVAL_MS = 30_000;
 
 export interface ColdStartBannerProps {
   /** Optional custom message overlay. */
@@ -17,14 +21,24 @@ export interface ColdStartBannerProps {
 export default function ColdStartBanner({
   message,
 }: ColdStartBannerProps = {}) {
-  const { healthy, shouldShowColdStart, dismissBanner } = useHealth();
+  const { healthy, shouldShowColdStart, dismissBanner, refresh } = useHealth();
+
+  // Probe on mount (and periodically): the banner must disappear by itself
+  // once the backends answer, and come back when they stop doing so.
+  useEffect(() => {
+    void refresh();
+    const id = window.setInterval(() => {
+      void refresh();
+    }, PROBE_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [refresh]);
 
   if (!shouldShowColdStart) {
     return null;
   }
 
   return (
-    <div className="cold-start-banner">
+    <div className="cold-start-banner" role="status" data-testid="coldstart-banner">
       <div className="cold-start-banner__content">
         <span className="cold-start-banner__icon">⚠️</span>
         <span className="cold-start-banner__text">

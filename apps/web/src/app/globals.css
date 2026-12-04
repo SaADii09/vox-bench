@@ -157,6 +157,17 @@ p {
   border-radius: var(--radius-sm);
 }
 
+/* Textual twin of the canvas: measured numbers, or "ref"-prefixed bands. */
+.waterfall__summary {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--color-text);
+}
+
+.waterfall__summary[data-measured="false"] {
+  color: var(--color-muted);
+}
+
 /* ---------------------------------------------------------------- chaos -- */
 
 .chaos__set {
@@ -227,6 +238,12 @@ p {
   font-size: 0.75rem;
 }
 
+.chaos__error {
+  color: var(--color-warn);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
 /* -------------------------------------------------------------- bargein -- */
 
 .bargein {
@@ -238,6 +255,11 @@ p {
 
 .bargein__status {
   color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.bargein__error {
+  color: var(--color-warn);
   font-size: 0.8rem;
 }
 
@@ -281,6 +303,49 @@ p {
 .relay__status {
   font-family: var(--font-mono);
   font-size: 0.8rem;
+}
+
+.relay__session {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.relay__session-id {
+  color: var(--color-text);
+}
+
+/* ------------------------------------------------------- cold-start banner -- */
+
+.cold-start-banner {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.cold-start-banner__content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cold-start-banner__text {
+  flex: 1;
+  color: var(--color-warn);
+  font-size: 0.85rem;
+}
+
+.cold-start-banner__dismiss {
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
 }
 
 /* -------------------------------------------------------------- buttons -- */

@@ -1,27 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_CHAOS_SEED, type ChaosConfig } from "@/lib/types";
+import type { ChaosResponse } from "@/lib/api";
+import {
+  DEFAULT_CHAOS_SEED,
+  PANEL_JITTER_MAX_MS,
+  PANEL_PACKET_LOSS_MAX,
+  type ChaosConfig,
+} from "@/lib/types";
 
-const PACKET_LOSS_MAX = 15;
-const JITTER_MAX_MS = 500;
 const SEED_HEX = `0x${DEFAULT_CHAOS_SEED.toString(16)}`;
 
+export const PACKET_LOSS_MAX = PANEL_PACKET_LOSS_MAX;
+export const JITTER_MAX_MS = PANEL_JITTER_MAX_MS;
+
 interface ChaosControlsProps {
-  /** Called with the new config when Apply is pressed (stub: logs only). */
+  /** Called with the new config when Apply is pressed (PATCHes /v1/chaos). */
   onApply?: (config: ChaosConfig) => void;
+  /** Live config as stored by the relay, or null before the first read. */
+  liveConfig?: ChaosResponse | null;
+  /** Error text to surface (relay rejection, or an out-of-panel-range value). */
+  error?: string | null;
 }
 
 /**
  * Deterministic chaos-injection controls: packet loss (0-15%), jitter
- * (0-500 ms), and the barge-in kill switch. Apply is a stub that logs the
- * config; Step 2 POSTs it to the relay's /v1/chaos endpoint.
+ * (0-500 ms), and the barge-in kill switch. Apply pushes the full config to
+ * the relay's `PATCH /v1/chaos`, which validates it (400 leaves the live
+ * config untouched) and propagates it to every open session. The panel also
+ * mirrors the relay's stored config, so a value another client pushed — or a
+ * relay rejection — is surfaced here instead of silently diverging.
  */
-export default function ChaosControls({ onApply }: ChaosControlsProps) {
+export default function ChaosControls({ onApply, liveConfig, error }: ChaosControlsProps) {
   const [packetLossPct, setPacketLossPct] = useState(0);
   const [jitterMs, setJitterMs] = useState(0);
   const [bargeInEnabled, setBargeInEnabled] = useState(true);
-  const [applied, setApplied] = useState<ChaosConfig | null>(null);
 
   const handleApply = (): void => {
     const config: ChaosConfig = {
@@ -30,8 +43,6 @@ export default function ChaosControls({ onApply }: ChaosControlsProps) {
       barge_in_enabled: bargeInEnabled,
       seed: DEFAULT_CHAOS_SEED,
     };
-    setApplied(config);
-    console.log("voxbench: apply chaos config (stub, step 2 wires /v1/chaos)", config);
     onApply?.(config);
   };
 
@@ -94,12 +105,18 @@ export default function ChaosControls({ onApply }: ChaosControlsProps) {
           <button type="submit" className="btn btn--primary">
             Apply to session
           </button>
-          <output className="chaos__applied">
-            {applied
-              ? `Applied: ${applied.packet_loss_pct}% loss · ${applied.jitter_ms} ms jitter · barge-in ${applied.barge_in_enabled ? "on" : "off"} · seed ${SEED_HEX}`
-              : "Not applied yet — sliders are local until Apply."}
+          <output className="chaos__applied" data-testid="chaos-live">
+            {liveConfig
+              ? `Relay live: ${liveConfig.packet_loss_pct}% loss · ${liveConfig.jitter_ms} ms jitter · barge-in ${liveConfig.barge_in_enabled ? "on" : "off"} · seed 0x${liveConfig.seed.toString(16)}`
+              : "Relay config not read yet — Apply to push one."}
           </output>
         </div>
+
+        {error && (
+          <p className="chaos__error" role="alert" data-testid="chaos-error">
+            {error}
+          </p>
+        )}
       </fieldset>
     </form>
   );

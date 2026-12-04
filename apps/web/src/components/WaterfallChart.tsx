@@ -23,6 +23,12 @@ const REFERENCE_MID: Record<string, number> = {
 /** Reference total (ms) — README: 400-600 ms p50 for optimized 2025-2026 stacks. */
 const REFERENCE_TOTAL_MS = 500;
 const REFERENCE_TOTAL_LABEL = "ref 400-600 ms p50 (<300 ms gold)";
+/**
+ * Combined reference for the summary's STT+LLM slot: the offline mock folds
+ * the LLM budget into the STT stage, so the bar carries both (ref 100-150 ms
+ * STT + ref 150-300 ms LLM).
+ */
+const REFERENCE_STT_LLM = "ref ~250-450 ms";
 
 interface HopBar {
   label: string;
@@ -88,13 +94,60 @@ const HEADER_HEIGHT = 34;
 const LABEL_WIDTH = 116;
 const VALUE_WIDTH = 108;
 
+/** One-line textual twin of the canvas, for humans and browser tests alike. */
+interface TurnSummary {
+  /** True once every hop of the turn is a real measurement. */
+  measured: boolean;
+  /** Summary text: measured numbers, or "ref"-prefixed reference bands. */
+  text: string;
+}
+
+/**
+ * Build the summary line from the same derivation the bars use, so the two can
+ * never disagree. Without a complete turn the reference bands are shown
+ * instead — each one already prefixed "ref".
+ */
+function summarizeTurn(hops: HopTimestamps | null): TurnSummary {
+  const { bars, totalMs } = deriveHopBars(hops);
+  const vad = bars.find((bar) => bar.label === "VAD")?.ms ?? null;
+  const sttLlm = bars.find((bar) => bar.label === "LLM First Token")?.ms ?? null;
+  const tts = bars.find((bar) => bar.label === "TTS First Audio")?.ms ?? null;
+  if (totalMs === null || vad === null || sttLlm === null || tts === null) {
+    return {
+      measured: false,
+      text:
+        `TTFA ${REFERENCE_TOTAL_LABEL} · VAD ${REFERENCE_VAD} · ` +
+        `STT+LLM ${REFERENCE_STT_LLM} · TTS ${REFERENCE_TTS}`,
+    };
+  }
+  return {
+    measured: true,
+    text:
+      `TTFA ${totalMs.toFixed(1)} ms · VAD ${vad.toFixed(1)} · ` +
+      `STT+LLM ${sttLlm.toFixed(1)} · TTS ${tts.toFixed(1)} (measured)`,
+  };
+}
+
 /**
  * Per-hop TTFA waterfall. With no live turn it renders dashed ghost bars sized
  * to the published reference midpoints (clearly labelled as references) plus
  * the total-TTFA reference label; measured bars replace them turn by turn once
  * the relay and voice pipelines emit hop timestamps.
+ *
+ * A canvas cannot be asserted by a browser test, so the same numbers are also
+ * rendered as a visible summary line below it (`data-testid="waterfall-summary"`)
+ * with `data-measured="true|false"`. Before the first measured turn the
+ * summary shows the published reference bands — every value prefixed "ref" —
+ * so a reference can never read as a measurement.
  */
-export default function WaterfallChart({ hops }: { hops: HopTimestamps | null }) {
+export default function WaterfallChart({
+  hops,
+  turnCount = 0,
+}: {
+  hops: HopTimestamps | null;
+  /** Fully stamped turns received so far (drives `data-frames`). */
+  turnCount?: number;
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number>(0);
 
@@ -190,6 +243,8 @@ export default function WaterfallChart({ hops }: { hops: HopTimestamps | null })
     };
   }, [hops]);
 
+  const summary = summarizeTurn(hops);
+
   return (
     <div className="waterfall">
       <canvas
@@ -203,9 +258,17 @@ export default function WaterfallChart({ hops }: { hops: HopTimestamps | null })
             : "Per-hop TTFA waterfall awaiting the first turn; dashed ghost bars show published reference targets only"
         }
       />
+      <p
+        className="waterfall__summary"
+        data-testid="waterfall-summary"
+        data-measured={summary.measured ? "true" : "false"}
+        data-frames={turnCount}
+      >
+        {summary.text}
+      </p>
       <p className="panel__hint">
         Dashed ghost bars are published reference targets from the README, not measurements.
-        Live per-hop bars appear once relay/voice hop timestamps arrive (Steps 2-3).
+        Live per-hop bars appear as relay hop timestamps arrive for each streamed turn.
       </p>
     </div>
   );

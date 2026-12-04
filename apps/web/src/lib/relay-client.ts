@@ -1,14 +1,23 @@
-import type { AudioFrame, RelayStatus } from "@/lib/types";
+import { decodeInt16Frame } from "@/lib/pcm";
+import type { HopTimestamps, RelayStatus } from "@/lib/types";
 
 /**
- * Minimal browser WebSocket client for the Rust relay's `/ws/stream` endpoint.
+ * Browser WebSocket client for the Rust relay's `/ws/stream` endpoint.
  *
- * Step 2/3 of the roadmap replaces the stubbed message parsing with the real
- * binary PCM + JSON hop-envelope protocol; this scaffold only establishes the
- * lifecycle (connect / sendFrame / onFrame / disconnect).
+ * Wire contract (see `services/relay-rs/src/relay/ws.rs`):
+ *
+ * - The connection requires `?session=<id>` (a missing/unknown session is
+ *   answered with 404 before any upgrade).
+ * - Upstream frames MUST be exactly one 960-byte binary PCM frame; anything
+ *   else closes the stream with RFC 6455 code 1003.
+ * - Downstream, each echoed 20 ms frame is a binary message, followed by a
+ *   JSON `HopTimestamps` text frame (`METADATA_INTERVAL = 1`).
+ * - A barge-in stop arrives as a JSON frame carrying only
+ *   `barge_in_stop_ns` (and `ingest_ns`), immediately before the close.
  */
 
-export type RelayFrameHandler = (frame: AudioFrame) => void;
+export type RelayFrameHandler = (samples: Float32Array) => void;
+export type RelayHopsHandler = (hops: HopTimestamps) => void;
 export type RelayStatusHandler = (status: RelayStatus) => void;
 
 const DEFAULT_RELAY_URL = process.env.NEXT_PUBLIC_RELAY_URL ?? "http://localhost:8080";
@@ -21,25 +30,47 @@ function toStreamUrl(base: string): string {
   return `${url.origin}${path}`;
 }
 
+/** Parse one downstream JSON text frame; null when it is not a hop record. */
+function parseHops(raw: string): HopTimestamps | null {
+  try {
+    const value = JSON.parse(raw) as Partial<HopTimestamps>;
+    const { ingest_ns, vad_end_ns, first_token_ns, first_audio_ns, barge_in_stop_ns } = value;
+    if (
+      typeof ingest_ns !== "number" ||
+      typeof vad_end_ns !== "number" ||
+      typeof first_token_ns !== "number" ||
+      typeof first_audio_ns !== "number" ||
+      typeof barge_in_stop_ns !== "number"
+    ) {
+      return null;
+    }
+    return { ingest_ns, vad_end_ns, first_token_ns, first_audio_ns, barge_in_stop_ns };
+  } catch {
+    return null;
+  }
+}
+
 export class RelayClient {
   private readonly url: string;
   private socket: WebSocket | null = null;
   private readonly frameHandlers = new Set<RelayFrameHandler>();
+  private readonly hopsHandlers = new Set<RelayHopsHandler>();
   private readonly statusHandlers = new Set<RelayStatusHandler>();
 
   constructor(url: string = toStreamUrl(DEFAULT_RELAY_URL)) {
     this.url = url;
   }
 
-  /** Open the relay socket (no-op if already open/connecting). */
-  connect(): void {
+  /** Open the relay socket for one session (no-op if already open/connecting). */
+  connect(sessionId: string): void {
     if (
       this.socket &&
       (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)
     ) {
       return;
     }
-    const socket = new WebSocket(this.url);
+    const socket = new WebSocket(`${this.url}?session=${encodeURIComponent(sessionId)}`);
+    socket.binaryType = "arraybuffer";
     this.socket = socket;
     socket.onopen = () => this.emitStatus("open");
     socket.onclose = () => {
@@ -50,11 +81,19 @@ export class RelayClient {
     socket.onmessage = (event: MessageEvent<unknown>) => this.handleMessage(event.data);
   }
 
-  /** Subscribe to decoded frames; returns an unsubscribe function. */
+  /** Subscribe to decoded PCM frames; returns an unsubscribe function. */
   onFrame(handler: RelayFrameHandler): () => void {
     this.frameHandlers.add(handler);
     return () => {
       this.frameHandlers.delete(handler);
+    };
+  }
+
+  /** Subscribe to hop-timestamp records; returns an unsubscribe function. */
+  onHops(handler: RelayHopsHandler): () => void {
+    this.hopsHandlers.add(handler);
+    return () => {
+      this.hopsHandlers.delete(handler);
     };
   }
 
@@ -66,10 +105,10 @@ export class RelayClient {
     };
   }
 
-  /** Send one PCM frame upstream (JSON stub until the wire protocol lands). */
-  sendFrame(frame: AudioFrame): void {
-    if (this.socket?.readyState !== WebSocket.OPEN) return;
-    this.socket.send(JSON.stringify(frame));
+  /** Send one upstream 960-byte PCM frame (ignored unless the socket is open). */
+  sendPcmFrame(payload: Uint8Array): void {
+    if (this.socket?.readyState !== WebSocket.OPEN || payload.length !== 960) return;
+    this.socket.send(payload);
   }
 
   /** Close the relay socket if open. */
@@ -92,14 +131,22 @@ export class RelayClient {
   }
 
   private handleMessage(data: unknown): void {
-    if (typeof data !== "string") return;
-    let frame: AudioFrame;
-    try {
-      frame = JSON.parse(data) as AudioFrame;
-    } catch {
+    if (typeof data === "string") {
+      const hops = parseHops(data);
+      if (hops) {
+        for (const handler of this.hopsHandlers) handler(hops);
+      }
       return;
     }
-    for (const handler of this.frameHandlers) handler(frame);
+    if (data instanceof ArrayBuffer) {
+      let samples: Float32Array;
+      try {
+        samples = decodeInt16Frame(new Uint8Array(data));
+      } catch {
+        return;
+      }
+      for (const handler of this.frameHandlers) handler(samples);
+    }
   }
 
   private emitStatus(status: RelayStatus): void {
