@@ -29,12 +29,39 @@ def test_module_level_app_is_a_fastapi_instance() -> None:
     assert module_app.version == __version__
 
 
+def _route_paths(app: FastAPI) -> set[str]:
+    """Collect every registered route path, across FastAPI versions.
+
+    Older FastAPI flattens `include_router` mounts into `app.routes` with
+    their full paths. Newer versions (>= 0.165) keep `_IncludedRouter`
+    wrapper objects: the real routes sit on `original_router` with their
+    unprefixed path, and the mount prefix lives on `include_context.prefix`.
+    This walks both shapes and composes the prefixes back on, so the
+    registration assertions below hold on any supported FastAPI.
+    """
+    paths: set[str] = set()
+    seen: set[int] = set()
+
+    def walk(routes: object, prefix: str) -> None:
+        for route in routes:  # type: ignore[attr-defined]
+            path = getattr(route, "path", None)
+            if isinstance(path, str):
+                paths.add(prefix + path)
+            inner = getattr(route, "original_router", None)
+            if inner is not None and id(inner) not in seen:
+                seen.add(id(inner))
+                context = getattr(route, "include_context", None)
+                inner_prefix = prefix + (getattr(context, "prefix", "") or "")
+                walk(inner.routes, inner_prefix)
+
+    walk(app.routes, "")
+    return paths
+
+
 def test_stub_routes_are_registered(test_settings: Settings) -> None:
     """The VAD / pipeline WebSocket stubs are mounted under /v1."""
     app = create_app(test_settings)
-    # Newer FastAPI versions keep `include_router` mounts as wrapper objects
-    # without a `.path` attribute; only real routes carry one.
-    paths = {route.path for route in app.routes if hasattr(route, "path")}
+    paths = _route_paths(app)
 
     assert "/health" in paths
     assert "/v1/vad/ws" in paths
