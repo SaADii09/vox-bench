@@ -43,4 +43,9 @@ banner "[web 2/3] npm run lint"
 banner "[web 3/3] npm run build"
 (cd "$ROOT/apps/web" && npm run build)
 
+if [ "${VOXBENCH_RUN_E2E:-false}" = "true" ]; then
+  banner "[e2e] Playwright end-to-end suite (opt-in: VOXBENCH_RUN_E2E=true)"
+  bash "$ROOT/scripts/e2e.sh"
+fi
+
 banner "ALL GATES PASSED"
