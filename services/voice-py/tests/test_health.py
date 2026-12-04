@@ -32,7 +32,9 @@ def test_module_level_app_is_a_fastapi_instance() -> None:
 def test_stub_routes_are_registered(test_settings: Settings) -> None:
     """The VAD / pipeline WebSocket stubs are mounted under /v1."""
     app = create_app(test_settings)
-    paths = {route.path for route in app.routes}
+    # Newer FastAPI versions keep `include_router` mounts as wrapper objects
+    # without a `.path` attribute; only real routes carry one.
+    paths = {route.path for route in app.routes if hasattr(route, "path")}
 
     assert "/health" in paths
     assert "/v1/vad/ws" in paths
