@@ -58,6 +58,18 @@ const VALUE_WIDTH = 108;
 const NARROW_CANVAS_WIDTH = 480;
 
 /**
+ * Compact row labels below the narrow-canvas breakpoint. The full names are
+ * unchanged from ≥480px; at 375px the 84px label column would clip the two
+ * 15-character names mid-token ("LLM First T…"), so they abbreviate to whole
+ * tokens — unambiguous in an instrument whose vocabulary is already VAD/STT/
+ * LLM/TTS. Everything else fits the column at 12px as-is.
+ */
+const COMPACT_LABELS: Record<string, string> = {
+  "LLM First Token": "LLM 1st",
+  "TTS First Audio": "TTS 1st",
+};
+
+/**
  * Derive the per-hop waterfall bars from a recorded turn.
  *
  * The relay currently records four stamps (ingest → vad_end → first_token →
@@ -209,7 +221,7 @@ export default function WaterfallChart({
       ctx.font = `600 12px ${mono}`;
       ctx.textAlign = "left";
       ctx.fillStyle = text;
-      ctx.fillText("Total TTFA", 116, 12);
+      ctx.fillText("Total TTFA", cssWidth < NARROW_CANVAS_WIDTH ? labelW : 116, 12);
       ctx.textAlign = "right";
       ctx.fillStyle
         = totalMs === null
@@ -229,7 +241,11 @@ export default function WaterfallChart({
         ctx.textAlign = "left";
         ctx.font = `12px ${mono}`;
         ctx.fillStyle = text;
-        ctx.fillText(bar.label, 4, y + 30 / 2);
+        const rowLabel =
+          cssWidth < NARROW_CANVAS_WIDTH
+            ? (COMPACT_LABELS[bar.label] ?? bar.label)
+            : bar.label;
+        ctx.fillText(rowLabel, 4, y + 30 / 2);
 
         if (live && bar.ms !== null) {
           const width = Math.max(2, (bar.ms / scale) * maxBarWidth);
