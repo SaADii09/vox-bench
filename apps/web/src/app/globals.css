@@ -191,6 +191,28 @@ body {
   }
 }
 
+/* ≤480: two rows — label and its value share row 1, the slider takes the full
+   width on row 2, so "0 ms" / "100 ms" / "5%" never wrap mid-token and the
+   value never drops under the track onto a third line. */
+@media (max-width: 480px) {
+  .chaos__control:not(.chaos__control--check) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label value"
+      "slider slider";
+    row-gap: var(--space-1);
+  }
+  .chaos__control:not(.chaos__control--check) > label {
+    grid-area: label;
+  }
+  .chaos__control:not(.chaos__control--check) > input[type="range"] {
+    grid-area: slider;
+  }
+  .chaos__control:not(.chaos__control--check) > output.chaos__value {
+    grid-area: value;
+  }
+}
+
 .chaos__control label {
   font-size: 0.85rem;
   color: var(--vx-text);

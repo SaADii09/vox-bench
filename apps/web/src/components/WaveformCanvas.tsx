@@ -35,6 +35,11 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
     const accent = style.getPropertyValue("--vx-accent").trim();
     const grid = style.getPropertyValue("--vx-grid").trim();
     const faint = style.getPropertyValue("--vx-faint").trim();
+    // Canvas font shorthands do NOT resolve CSS custom properties — read the
+    // family next/font installed on the root and build a real family string.
+    const mono =
+      style.getPropertyValue("--font-mono").trim() ||
+      'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
     const draw = (): void => {
       const dpr = window.devicePixelRatio || 1;
@@ -94,7 +99,7 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
 
       // Centered hint text.
       ctx.fillStyle = "rgba(230, 237, 243, 0.75)";
-      ctx.font = `${Math.max(10, Math.floor(13 * dpr))}px var(--font-mono)`;
+      ctx.font = `${Math.max(10, Math.floor(13 * dpr))}px ${mono}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("no live audio — awaiting relay frames", width / 2, mid - 16 * dpr);

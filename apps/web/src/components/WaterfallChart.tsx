@@ -47,6 +47,17 @@ const PLACEHOLDER_BARS: HopBar[] = [
 ];
 
 /**
+ * Canvas column widths (CSS px). The label column hugs the left edge of every
+ * row; the value column is the right-hand band the per-row metric strings are
+ * right-aligned into. At narrow widths both shrink so the bar channel and the
+ * value text always fit inside the canvas instead of colliding or clipping.
+ */
+const LABEL_WIDTH = 116;
+const VALUE_WIDTH = 108;
+/** Below this canvas width (CSS px) the columns shrink and values drop to 11px. */
+const NARROW_CANVAS_WIDTH = 480;
+
+/**
  * Derive the per-hop waterfall bars from a recorded turn.
  *
  * The relay currently records four stamps (ingest → vad_end → first_token →
@@ -156,6 +167,11 @@ export default function WaterfallChart({
     const accent = style.getPropertyValue("--vx-accent").trim();
     const muted = style.getPropertyValue("--vx-muted").trim();
     const text = style.getPropertyValue("--vx-text").trim();
+    // Canvas font shorthands do NOT resolve CSS custom properties — read the
+    // family next/font installed on the root and build a real family string.
+    const mono =
+      style.getPropertyValue("--font-mono").trim() ||
+      'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
     const draw = (): void => {
       const { bars, totalMs } = deriveHopBars(hops);
@@ -177,11 +193,20 @@ export default function WaterfallChart({
         .map((bar) => bar.ms)
         .filter((ms): ms is number => ms !== null && ms > 0);
       const scale = Math.max(totalMs ?? 0, ...measured, 1);
-      const maxBarWidth = Math.max(40, cssWidth - 116 - 108 - 12);
+      // Derive the columns from the real canvas width: at 375 px the shell
+      // padding leaves ≈343 CSS px, and 84 + 62 + 12 still leaves ≈185 px of
+      // bar channel, while "300.0 ms" at 11px mono ≈54 px fits inside 62 px.
+      const labelW = cssWidth < NARROW_CANVAS_WIDTH ? 84 : LABEL_WIDTH;
+      const valueW = cssWidth < NARROW_CANVAS_WIDTH ? 62 : VALUE_WIDTH;
+      const valueFont =
+        cssWidth < NARROW_CANVAS_WIDTH
+          ? `11px ${mono}`
+          : `12px ${mono}`;
+      const maxBarWidth = Math.max(40, cssWidth - labelW - valueW - 12);
 
       // Header: total TTFA label (live value, or explicit reference text).
       ctx.textBaseline = "middle";
-      ctx.font = "600 12px var(--font-mono)";
+      ctx.font = `600 12px ${mono}`;
       ctx.textAlign = "left";
       ctx.fillStyle = text;
       ctx.fillText("Total TTFA", 116, 12);
@@ -202,16 +227,17 @@ export default function WaterfallChart({
         const live = bar.ms !== null;
 
         ctx.textAlign = "left";
-        ctx.font = "12px var(--font-mono)";
+        ctx.font = `12px ${mono}`;
         ctx.fillStyle = text;
         ctx.fillText(bar.label, 4, y + 30 / 2);
 
         if (live && bar.ms !== null) {
           const width = Math.max(2, (bar.ms / scale) * maxBarWidth);
           ctx.fillStyle = accent;
-          ctx.fillRect(116, barY, width, 12);
+          ctx.fillRect(labelW, barY, width, 12);
           ctx.textAlign = "right";
           ctx.fillStyle = text;
+          ctx.font = valueFont;
           ctx.fillText(formatMs(bar.ms), cssWidth - 8, y + 30 / 2);
         } else {
           // Ghost bar sized to the published reference midpoint (if any) —
@@ -222,7 +248,7 @@ export default function WaterfallChart({
             ctx.save();
             ctx.setLineDash([4, 3]);
             ctx.strokeStyle = muted;
-            ctx.strokeRect(116, barY, width, 12);
+            ctx.strokeRect(labelW, barY, width, 12);
             ctx.restore();
           }
           ctx.textAlign = "right";
