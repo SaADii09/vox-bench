@@ -51,7 +51,7 @@ async function capture(page: Page, fileName: string): Promise<void> {
 
 test.describe("design viewports", () => {
   for (const viewport of VIEWPORTS) {
-    test(`dashboard renders clean at ${viewport.name}`, async ({ page, browser, relaySession }) => {
+    test(`dashboard renders clean at ${viewport.name}`, async ({ page, relaySession }) => {
       // Full-page renders plus live polls: generous headroom over the 45 s
       // default. Every wait below is polling — never a fixed sleep.
       test.setTimeout(120_000);

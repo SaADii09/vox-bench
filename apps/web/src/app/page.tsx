@@ -11,9 +11,6 @@ import { useChaos } from "@/hooks/useChaos";
 import { useRelay } from "@/hooks/useRelay";
 import type { ChaosConfig } from "@/lib/types";
 
-const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? "VoxBench";
-const RELAY_URL = process.env.NEXT_PUBLIC_RELAY_URL ?? "http://localhost:8080";
-
 export default function HomePage() {
   const { status, sessionId, lastSamples, hops, turnCount, connect, disconnect } = useRelay();
   const { config: liveChaos, error: chaosError, apply: applyChaos } = useChaos();
@@ -49,62 +46,54 @@ export default function HomePage() {
   }, [sessionId]);
 
   return (
-    <main className="shell">
+    <>
       <ColdStartBanner />
-      <header className="masthead">
-        <p className="masthead__eyebrow">Rust relay · Python VAD/STT/LLM/TTS · Next.js bench</p>
-        <h1 className="masthead__title">{APP_NAME} — TTFA Waterfall & Chaos Bench</h1>
-        <p className="masthead__sub">
-          Oscilloscope + per-hop Time-To-First-Audio breakdown, deterministic packet-loss/jitter
-          injection, and a barge-in test trigger. All per-hop figures shown here are either live
-          measurements or explicitly labelled reference targets — this UI never fabricates numbers.
-        </p>
-      </header>
 
-      <div className="grid">
-        <section className="panel" aria-labelledby="panel-waveform">
-          <h2 id="panel-waveform" className="panel__title">
-            Oscilloscope
-          </h2>
-          <div className="waveform">
-            <WaveformCanvas frame={lastSamples} />
+      <div className="instrument">
+        {/* Zone A: Measurement Field - Oscilloscope + Waterfall side-by-side at ≥1024, stacked below */}
+        <section className="instrument__zone-A">
+          <div className="instrument__field">
+            <div className="instrument__field-item instrument__oscilloscope">
+              <h2 className="panel__title" id="panel-waveform">Oscilloscope</h2>
+              <div className="waveform">
+                <WaveformCanvas frame={lastSamples} />
+              </div>
+              <p className="panel__hint">
+                20 ms PCM frames — 24 kHz, 16-bit mono, 480 samples (960 bytes). Opening a relay session
+                streams a short 440 Hz probe burst; the echoed frames land here.
+              </p>
+            </div>
+
+            <div className="instrument__field-item instrument__waterfall">
+              <h2 className="panel__title" id="panel-waterfall">TTFA Waterfall</h2>
+              <WaterfallChart hops={hops} turnCount={turnCount} />
+            </div>
           </div>
-          <p className="panel__hint">
-            20 ms PCM frames — 24 kHz, 16-bit mono, 480 samples (960 bytes). Opening a relay session
-            streams a short 440 Hz probe burst; the echoed frames land here.
-          </p>
+          <div className="rule rule--short" style={{ borderColor: "var(--vx-grid)" }} />
         </section>
 
-        <section className="panel" aria-labelledby="panel-waterfall">
-          <h2 id="panel-waterfall" className="panel__title">
-            TTFA Waterfall
-          </h2>
-          <WaterfallChart hops={hops} turnCount={turnCount} />
+        {/* Zone B: Controls - Chaos Controls + Barge-In side-by-side at ≥768, stacked below */}
+        <section className="instrument__zone-B">
+          <div className="instrument__controls">
+            <div className="instrument__control-item instrument__chaos">
+              <h2 className="panel__title" id="panel-chaos">Chaos Controls</h2>
+              <ChaosControls
+                onApply={handleApply}
+                liveConfig={liveChaos}
+                error={chaosError}
+              />
+            </div>
+
+            <div className="instrument__control-item instrument__bargein">
+              <h2 className="panel__title" id="panel-bargein">Barge-In Trigger</h2>
+              <BargeInTrigger onTrigger={handleBargeIn} armed={bargeInArmed} error={bargeInError} />
+            </div>
+          </div>
         </section>
 
-        <section className="panel" aria-labelledby="panel-chaos">
-          <h2 id="panel-chaos" className="panel__title">
-            Chaos Controls
-          </h2>
-          <ChaosControls
-            onApply={handleApply}
-            liveConfig={liveChaos}
-            error={chaosError}
-          />
-        </section>
-
-        <section className="panel" aria-labelledby="panel-bargein">
-          <h2 id="panel-bargein" className="panel__title">
-            Barge-In Trigger
-          </h2>
-          <BargeInTrigger onTrigger={handleBargeIn} armed={bargeInArmed} error={bargeInError} />
-        </section>
-
-        <section className="panel panel--wide" aria-labelledby="panel-relay">
-          <h2 id="panel-relay" className="panel__title">
-            Relay Session
-          </h2>
-          <div className="relay">
+        {/* Zone C: Status Bar - full-width slim strip, not a card */}
+        <section className="instrument__zone-C">
+          <div className="relay" style={{ borderTop: "1px solid var(--vx-border)" }}>
             <span className={`relay__dot relay__dot--${status}`} aria-hidden="true" />
             <span className="relay__status" data-testid="relay-status">
               status: {status}
@@ -132,12 +121,8 @@ export default function HomePage() {
               Disconnect
             </button>
           </div>
-          <p className="panel__hint">
-            Opens the relay stream at {RELAY_URL}/ws/stream for the session above: binary PCM frames
-            in, echoed frames plus JSON hop timestamps out.
-          </p>
         </section>
       </div>
-    </main>
+    </>
   );
 }

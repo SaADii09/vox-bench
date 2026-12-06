@@ -30,6 +30,12 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    // Resolve token values from the document root once per effect tick.
+    const style = window.getComputedStyle(document.documentElement);
+    const accent = style.getPropertyValue("--vx-accent").trim();
+    const grid = style.getPropertyValue("--vx-grid").trim();
+    const faint = style.getPropertyValue("--vx-faint").trim();
+
     const draw = (): void => {
       const dpr = window.devicePixelRatio || 1;
       const cssWidth = canvas.clientWidth || 1;
@@ -44,8 +50,8 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
 
       ctx.clearRect(0, 0, width, height);
 
-      // Faint grid so the panel does not look like a dead element.
-      ctx.strokeStyle = "rgba(139, 152, 169, 0.18)";
+      // Oscilloscope hairline grid using token value.
+      ctx.strokeStyle = grid;
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let i = 1; i < 8; i += 1) {
@@ -57,14 +63,14 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
 
       if (frame && frame.length > 0) {
         // Zero-signal baseline first, then the echoed samples on top.
-        ctx.strokeStyle = "rgba(76, 194, 255, 0.35)";
+        ctx.strokeStyle = accent;
         ctx.lineWidth = Math.max(1, Math.floor(dpr));
         ctx.beginPath();
         ctx.moveTo(0, mid);
         ctx.lineTo(width, mid);
         ctx.stroke();
 
-        ctx.strokeStyle = "#4cc2ff";
+        ctx.strokeStyle = accent;
         ctx.lineWidth = Math.max(1, Math.floor(dpr));
         ctx.beginPath();
         const amplitude = Math.floor(HEIGHT * dpr * 0.4);
@@ -79,7 +85,7 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
       }
 
       // Zero-signal baseline.
-      ctx.strokeStyle = "rgba(76, 194, 255, 0.55)";
+      ctx.strokeStyle = faint;
       ctx.lineWidth = Math.max(1, Math.floor(dpr));
       ctx.beginPath();
       ctx.moveTo(0, mid);
@@ -88,7 +94,7 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
 
       // Centered hint text.
       ctx.fillStyle = "rgba(230, 237, 243, 0.75)";
-      ctx.font = `${Math.max(10, Math.floor(13 * dpr))}px ui-monospace, Menlo, Consolas, monospace`;
+      ctx.font = `${Math.max(10, Math.floor(13 * dpr))}px var(--font-mono)`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("no live audio — awaiting relay frames", width / 2, mid - 16 * dpr);

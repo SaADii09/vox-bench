@@ -23,8 +23,7 @@ const REFERENCE_MID: Record<string, number> = {
 /** Reference total (ms) — README: 400-600 ms p50 for optimized 2025-2026 stacks. */
 const REFERENCE_TOTAL_MS = 500;
 const REFERENCE_TOTAL_LABEL = "ref 400-600 ms p50 (<300 ms gold)";
-/**
- * Combined reference for the summary's STT+LLM slot: the offline mock folds
+/** Combined reference for the summary's STT+LLM slot: the offline mock folds
  * the LLM budget into the STT stage, so the bar carries both (ref 100-150 ms
  * STT + ref 150-300 ms LLM).
  */
@@ -89,11 +88,6 @@ export function deriveHopBars(hops: HopTimestamps | null): {
   };
 }
 
-const ROW_HEIGHT = 30;
-const HEADER_HEIGHT = 34;
-const LABEL_WIDTH = 116;
-const VALUE_WIDTH = 108;
-
 /** One-line textual twin of the canvas, for humans and browser tests alike. */
 interface TurnSummary {
   /** True once every hop of the turn is a real measurement. */
@@ -105,7 +99,7 @@ interface TurnSummary {
 /**
  * Build the summary line from the same derivation the bars use, so the two can
  * never disagree. Without a complete turn the reference bands are shown
- * instead — each one already prefixed "ref".
+ * instead — each one already prefixed "ref" so a reference can never read as a measurement.
  */
 function summarizeTurn(hops: HopTimestamps | null): TurnSummary {
   const { bars, totalMs } = deriveHopBars(hops);
@@ -123,8 +117,8 @@ function summarizeTurn(hops: HopTimestamps | null): TurnSummary {
   return {
     measured: true,
     text:
-      `TTFA ${totalMs.toFixed(1)} ms · VAD ${vad.toFixed(1)} · ` +
-      `STT+LLM ${sttLlm.toFixed(1)} · TTS ${tts.toFixed(1)} (measured)`,
+      `TTFA ${formatMs(totalMs)} · VAD ${formatMs(vad)} · ` +
+      `STT+LLM ${formatMs(sttLlm)} · TTS ${formatMs(tts)} (measured)`,
   };
 }
 
@@ -157,11 +151,17 @@ export default function WaterfallChart({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    // Resolve token values from the document root once per effect tick.
+    const style = window.getComputedStyle(document.documentElement);
+    const accent = style.getPropertyValue("--vx-accent").trim();
+    const muted = style.getPropertyValue("--vx-muted").trim();
+    const text = style.getPropertyValue("--vx-text").trim();
+
     const draw = (): void => {
       const { bars, totalMs } = deriveHopBars(hops);
       const dpr = window.devicePixelRatio || 1;
       const cssWidth = canvas.clientWidth || 320;
-      const cssHeight = HEADER_HEIGHT + bars.length * ROW_HEIGHT + 8;
+      const cssHeight = 34 + bars.length * 30 + 8;
       canvas.style.width = `${cssWidth}px`;
       canvas.style.height = `${cssHeight}px`;
       const pixelWidth = Math.max(1, Math.floor(cssWidth * dpr));
@@ -177,16 +177,19 @@ export default function WaterfallChart({
         .map((bar) => bar.ms)
         .filter((ms): ms is number => ms !== null && ms > 0);
       const scale = Math.max(totalMs ?? 0, ...measured, 1);
-      const maxBarWidth = Math.max(40, cssWidth - LABEL_WIDTH - VALUE_WIDTH - 12);
+      const maxBarWidth = Math.max(40, cssWidth - 116 - 108 - 12);
 
       // Header: total TTFA label (live value, or explicit reference text).
       ctx.textBaseline = "middle";
-      ctx.font = "600 12px ui-monospace, Menlo, Consolas, monospace";
+      ctx.font = "600 12px var(--font-mono)";
       ctx.textAlign = "left";
-      ctx.fillStyle = "rgba(230, 237, 243, 0.92)";
-      ctx.fillText("Total TTFA", LABEL_WIDTH, 12);
+      ctx.fillStyle = text;
+      ctx.fillText("Total TTFA", 116, 12);
       ctx.textAlign = "right";
-      ctx.fillStyle = totalMs === null ? "rgba(230, 237, 243, 0.6)" : "#4cc2ff";
+      ctx.fillStyle
+        = totalMs === null
+          ? "rgba(155, 165, 147, 0.6)"
+          : "rgba(155, 165, 147, 0.92)";
       ctx.fillText(
         totalMs === null ? `— (${REFERENCE_TOTAL_LABEL})` : formatMs(totalMs),
         cssWidth - 8,
@@ -194,22 +197,22 @@ export default function WaterfallChart({
       );
 
       bars.forEach((bar, index) => {
-        const y = HEADER_HEIGHT + index * ROW_HEIGHT;
-        const barY = y + (ROW_HEIGHT - 12) / 2;
+        const y = 34 + index * 30;
+        const barY = y + (30 - 12) / 2;
         const live = bar.ms !== null;
 
         ctx.textAlign = "left";
-        ctx.font = "12px ui-monospace, Menlo, Consolas, monospace";
-        ctx.fillStyle = live ? "rgba(230, 237, 243, 0.92)" : "rgba(230, 237, 243, 0.6)";
-        ctx.fillText(bar.label, 4, y + ROW_HEIGHT / 2);
+        ctx.font = "12px var(--font-mono)";
+        ctx.fillStyle = text;
+        ctx.fillText(bar.label, 4, y + 30 / 2);
 
         if (live && bar.ms !== null) {
           const width = Math.max(2, (bar.ms / scale) * maxBarWidth);
-          ctx.fillStyle = "#4cc2ff";
-          ctx.fillRect(LABEL_WIDTH, barY, width, 12);
+          ctx.fillStyle = accent;
+          ctx.fillRect(116, barY, width, 12);
           ctx.textAlign = "right";
-          ctx.fillStyle = "rgba(230, 237, 243, 0.92)";
-          ctx.fillText(formatMs(bar.ms), cssWidth - 8, y + ROW_HEIGHT / 2);
+          ctx.fillStyle = text;
+          ctx.fillText(formatMs(bar.ms), cssWidth - 8, y + 30 / 2);
         } else {
           // Ghost bar sized to the published reference midpoint (if any) —
           // dashed + dim so it can never read as a measurement.
@@ -218,13 +221,13 @@ export default function WaterfallChart({
             const width = Math.max(2, (mid / REFERENCE_TOTAL_MS) * maxBarWidth);
             ctx.save();
             ctx.setLineDash([4, 3]);
-            ctx.strokeStyle = "rgba(139, 152, 169, 0.55)";
-            ctx.strokeRect(LABEL_WIDTH, barY, width, 12);
+            ctx.strokeStyle = muted;
+            ctx.strokeRect(116, barY, width, 12);
             ctx.restore();
           }
           ctx.textAlign = "right";
-          ctx.fillStyle = "rgba(139, 152, 169, 0.85)";
-          ctx.fillText(bar.reference, cssWidth - 8, y + ROW_HEIGHT / 2);
+          ctx.fillStyle = muted;
+          ctx.fillText(bar.reference, cssWidth - 8, y + 30 / 2);
         }
       });
     };

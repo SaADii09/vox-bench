@@ -4,13 +4,11 @@ export function nsToMs(ns: number): number {
 }
 
 /** Format a millisecond value for the TTFA waterfall.
- * Shows 0 decimals for >= 100 ms, 1 decimal for >= 10 ms, 2 below that.
+ * Always shows exactly one decimal place.
  */
 export function formatMs(ms: number): string {
-  if (!Number.isFinite(ms)) return "—";
-  if (Math.abs(ms) >= 100) return `${Math.round(ms)} ms`;
-  if (Math.abs(ms) >= 10) return `${ms.toFixed(1)} ms`;
-  return `${ms.toFixed(2)} ms`;
+  if (!Number.isFinite(ms)) return "— ms";
+  return `${ms.toFixed(1)} ms`;
 }
 
 /** Clamp a number to the range [lo, hi]. */
