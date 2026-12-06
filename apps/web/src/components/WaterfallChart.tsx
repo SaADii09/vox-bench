@@ -5,6 +5,27 @@ import type { HopTimestamps } from "@/lib/types";
 import { formatMs, nsToMs } from "@/lib/utils";
 
 /**
+ * Build a canvas-usable `rgba(...)` string from a hex token and an alpha value.
+ * A token that does not parse as hex is returned unchanged — canvases also
+ * accept `rgba()`/color-mix inputs directly.
+ */
+function withAlpha(token: string, alpha: number): string {
+  const hex = token.trim().replace(/^#/, "");
+  const full =
+    hex.length === 3
+      ? hex
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : hex;
+  if (full.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(full)) return token;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/**
  * Published per-hop reference targets — README §"Published Internet Benchmark
  * Reference". These are STATIC LABELS describing the reference band only; they
  * are never shown as measured values.
@@ -178,6 +199,8 @@ export default function WaterfallChart({
     const style = window.getComputedStyle(document.documentElement);
     const accent = style.getPropertyValue("--vx-accent").trim();
     const muted = style.getPropertyValue("--vx-muted").trim();
+    const mutedDim = withAlpha(muted, 0.6);
+    const mutedBright = withAlpha(muted, 0.92);
     const text = style.getPropertyValue("--vx-text").trim();
     // Canvas font shorthands do NOT resolve CSS custom properties — read the
     // family next/font installed on the root and build a real family string.
@@ -225,8 +248,8 @@ export default function WaterfallChart({
       ctx.textAlign = "right";
       ctx.fillStyle
         = totalMs === null
-          ? "rgba(155, 165, 147, 0.6)"
-          : "rgba(155, 165, 147, 0.92)";
+          ? mutedDim
+          : mutedBright;
       ctx.fillText(
         totalMs === null ? `— (${REFERENCE_TOTAL_LABEL})` : formatMs(totalMs),
         cssWidth - 8,

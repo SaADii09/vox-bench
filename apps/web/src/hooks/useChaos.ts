@@ -65,16 +65,49 @@ export function useChaos(): UseChaosResult {
   // the global config at any moment, and this dashboard shows what is live.
   // The first read is deferred a tick so the state update is never
   // synchronous with the effect (no cascading render).
+  //
+  // The poll is paused while the tab is hidden (a backgrounded dashboard has
+  // nothing to update) and resumes — with one immediate refresh — when the tab
+  // becomes visible again, so the panel never shows a stale global config.
   useEffect(() => {
+    let id: number | null = null;
+
+    const startPolling = (): void => {
+      if (id !== null) return;
+      id = window.setInterval(() => {
+        void refresh();
+      }, CHAOS_POLL_MS);
+    };
+
+    const stopPolling = (): void => {
+      if (id === null) return;
+      window.clearInterval(id);
+      id = null;
+    };
+
+    const handleVisibilityChange = (): void => {
+      if (document.hidden) {
+        stopPolling();
+        return;
+      }
+      // Visible again: catch up immediately, then resume the usual cadence.
+      void refresh();
+      startPolling();
+    };
+
     const first = window.setTimeout(() => {
       void refresh();
     }, 0);
-    const id = window.setInterval(() => {
-      void refresh();
-    }, CHAOS_POLL_MS);
+
+    if (!document.hidden) {
+      startPolling();
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
       window.clearTimeout(first);
-      window.clearInterval(id);
+      stopPolling();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [refresh]);
 

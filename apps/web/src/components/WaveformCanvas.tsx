@@ -4,6 +4,27 @@ import { useEffect, useRef } from "react";
 
 const HEIGHT = 200;
 
+/**
+ * Build a canvas-usable `rgba(...)` string from a hex token and an alpha value.
+ * A token that does not parse as hex is returned unchanged — canvases also
+ * accept `rgba()`/color-mix inputs directly.
+ */
+function withAlpha(token: string, alpha: number): string {
+  const hex = token.trim().replace(/^#/, "");
+  const full =
+    hex.length === 3
+      ? hex
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : hex;
+  if (full.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(full)) return token;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export interface WaveformCanvasProps {
   /**
    * Latest 20 ms PCM frame echoed back by the relay (480 float samples in
@@ -35,6 +56,10 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
     const accent = style.getPropertyValue("--vx-accent").trim();
     const grid = style.getPropertyValue("--vx-grid").trim();
     const faint = style.getPropertyValue("--vx-faint").trim();
+    const text = style.getPropertyValue("--vx-text").trim();
+    // The hint's dimmed ink: the text token with alpha applied, so a palette
+    // change carries the label with it.
+    const textDim = withAlpha(text, 0.75);
     // Canvas font shorthands do NOT resolve CSS custom properties — read the
     // family next/font installed on the root and build a real family string.
     const mono =
@@ -98,7 +123,7 @@ export default function WaveformCanvas({ frame = null }: WaveformCanvasProps) {
       ctx.stroke();
 
       // Centered hint text.
-      ctx.fillStyle = "rgba(230, 237, 243, 0.75)";
+      ctx.fillStyle = textDim;
       ctx.font = `${Math.max(10, Math.floor(13 * dpr))}px ${mono}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";

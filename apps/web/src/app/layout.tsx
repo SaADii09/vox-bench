@@ -47,9 +47,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
 
-        <main id="main">{children}</main>
-
         <PortfolioHeader />
+
+        <main id="main">{children}</main>
 
         <PortfolioFooter />
       </body>

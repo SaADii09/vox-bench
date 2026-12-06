@@ -32,7 +32,6 @@ export default function BargeInTrigger({ onTrigger, armed = false, error }: Barg
   const handleClick = (): void => {
     if (cooling) return;
     setCooling(true);
-    console.log("voxbench: barge-in triggered (stub, step 2 wires the relay interrupt)");
     onTrigger?.();
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;

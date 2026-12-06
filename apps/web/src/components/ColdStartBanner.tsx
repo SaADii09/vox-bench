@@ -9,22 +9,32 @@
 
 // SVG warning triangle — used when the ⚠️ emoji would otherwise appear.
  // aria-hidden: the text carries the meaning; the triangle is a visual indicator.
-const WarningTriangle = () => (
-  <svg
-    aria-hidden="true"
-    focusable="false"
-    role="img"
-    width="14"
-    height="14"
-    viewBox="0 0 16 16"
-    style={{ display: "inline-block", verticalAlign: "middle" }}
-  >
-    <path
-      fill="#FFB454"
-      d="M1 2.5a.5.5 0 0 1 .5-.5h11.9a.5.5 0 0 1 .32.18l3.375 5.7a.5.5 0 0 1-.12.82l-3.375 5.7a.6.6 0 0 1-.67-.56H2.5a.5.5 0 0 1-.5-.5V2.5z"
-    />
-  </svg>
-);
+const WarningTriangle = () => {
+  // The fill is resolved from the --vx-warn token at paint time (same pattern
+  // as the canvases), so a palette change reaches this icon too.
+  const warn =
+    typeof window === "undefined"
+      ? "#FFB454"
+      : getComputedStyle(document.documentElement).getPropertyValue("--vx-warn").trim() ||
+        "#FFB454";
+
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      role="img"
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      style={{ display: "inline-block", verticalAlign: "middle" }}
+    >
+      <path
+        fill={warn}
+        d="M1 2.5a.5.5 0 0 1 .5-.5h11.9a.5.5 0 0 1 .32.18l3.375 5.7a.5.5 0 0 1-.12.82l-3.375 5.7a.6.6 0 0 1-.67-.56H2.5a.5.5 0 0 1-.5-.5V2.5z"
+      />
+    </svg>
+  );
+};
 
 import { useEffect } from "react";
 import { useHealth } from "@/hooks/useHealth";

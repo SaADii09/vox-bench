@@ -107,7 +107,11 @@ export default function HomePage() {
         {/* Zone C: Status Bar - full-width slim strip, not a card */}
         <section className="instrument__zone-C">
           <h2 className="relay__title">Relay Session</h2>
-          <div className="relay" style={{ borderTop: "1px solid var(--vx-border)" }}>
+          <div
+            className="relay"
+            role="status"
+            style={{ borderTop: "1px solid var(--vx-border)" }}
+          >
             <span className={`relay__dot relay__dot--${status}`} aria-hidden="true" />
             <span className="relay__status" data-testid="relay-status">
               status: {status}
