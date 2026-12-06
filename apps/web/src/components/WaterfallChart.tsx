@@ -117,8 +117,8 @@ function summarizeTurn(hops: HopTimestamps | null): TurnSummary {
   return {
     measured: true,
     text:
-      `TTFA ${formatMs(totalMs)} · VAD ${formatMs(vad)} · ` +
-      `STT+LLM ${formatMs(sttLlm)} · TTS ${formatMs(tts)} (measured)`,
+      `TTFA ${formatMs(totalMs)} · VAD ${vad.toFixed(1)} · ` +
+      `STT+LLM ${sttLlm.toFixed(1)} · TTS ${tts.toFixed(1)} (measured)`,
   };
 }
 

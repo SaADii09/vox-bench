@@ -40,6 +40,12 @@ html {
   scroll-behavior: smooth;
 }
 
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
 body {
   background: var(--vx-bg);
   color: var(--vx-text);
@@ -547,4 +553,56 @@ body {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+}
+/* ------------------------------------------------- waveform / waterfall -- */
+
+.waveform {
+  background: var(--vx-surface-2);
+  border: 1px solid var(--vx-border);
+  border-radius: var(--radius-chip);
+  overflow: hidden;
+}
+
+.waveform__canvas {
+  display: block;
+  width: 100%;
+}
+
+.waterfall {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.waterfall__canvas {
+  display: block;
+  width: 100%;
+  background: var(--vx-surface-2);
+  border: 1px solid var(--vx-border);
+  border-radius: var(--radius-chip);
+}
+
+.waterfall__summary {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--vx-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.waterfall__summary[data-measured="false"] {
+  color: var(--vx-muted);
+}
+
+/* ------------------------------------------------------- relay status -- */
+
+.relay__title {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vx-muted);
+  margin: 0;
 }

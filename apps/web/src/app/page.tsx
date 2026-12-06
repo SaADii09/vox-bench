@@ -11,6 +11,8 @@ import { useChaos } from "@/hooks/useChaos";
 import { useRelay } from "@/hooks/useRelay";
 import type { ChaosConfig } from "@/lib/types";
 
+const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? "VoxBench";
+
 export default function HomePage() {
   const { status, sessionId, lastSamples, hops, turnCount, connect, disconnect } = useRelay();
   const { config: liveChaos, error: chaosError, apply: applyChaos } = useChaos();
@@ -48,6 +50,17 @@ export default function HomePage() {
   return (
     <>
       <ColdStartBanner />
+
+      <header className="masthead">
+        <p className="masthead__eyebrow">Rust relay · Python VAD/STT/LLM/TTS · Next.js bench</p>
+        <h1 className="masthead__title">{APP_NAME} — TTFA Waterfall & Chaos Bench</h1>
+        <p className="masthead__sub">
+          Oscilloscope + per-hop Time-To-First-Audio breakdown, deterministic packet-loss/jitter
+          injection, and a barge-in test trigger. All per-hop figures shown here are either live
+          measurements or explicitly labelled reference targets — this UI never fabricates numbers.
+        </p>
+      </header>
+      <div className="rule" style={{ borderColor: "var(--vx-grid)" }} />
 
       <div className="instrument">
         {/* Zone A: Measurement Field - Oscilloscope + Waterfall side-by-side at ≥1024, stacked below */}
@@ -93,6 +106,7 @@ export default function HomePage() {
 
         {/* Zone C: Status Bar - full-width slim strip, not a card */}
         <section className="instrument__zone-C">
+          <h2 className="relay__title">Relay Session</h2>
           <div className="relay" style={{ borderTop: "1px solid var(--vx-border)" }}>
             <span className={`relay__dot relay__dot--${status}`} aria-hidden="true" />
             <span className="relay__status" data-testid="relay-status">
