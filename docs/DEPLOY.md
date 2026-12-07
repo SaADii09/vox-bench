@@ -34,6 +34,18 @@ this repo. Two free web services:
   `GROQ_API_KEY` is `sync: false`: unset ⇒ offline mock; set it in the
   dashboard to enable live STT/LLM stages.
 
+**Port mapping.** Render injects `PORT` into every web service, so
+`render.yaml` pins it to the port each container actually listens on — the
+voice `CMD` is shell form and honors `${PORT:-8000}`; the relay binds
+`0.0.0.0:8080` in `main.rs` and relies on that mapping (it reads no env var).
+Unset `PORT` locally ⇒ the documented defaults (relay 8080, voice 8000) apply.
+HF Spaces are separate: they always expect 7860 (`deploy/huggingface/Dockerfile`).
+
+| Service | `PORT` in render.yaml | Container listens on |
+|---|---|---|
+| `voxbench-relay` | 8080 | `0.0.0.0:8080` (`main.rs`, fixed) |
+| `voxbench-voice` | 8000 | `0.0.0.0:${PORT:-8000}` (uvicorn CMD) |
+
 Free web services spin down when idle; the UI's cold-start banner surfaces
 exactly that state while the first request wakes them.
 
@@ -43,8 +55,9 @@ exactly that state while the first request wakes them.
 `app_port: 7860`) and the `Dockerfile`. Create the Space with the Docker SDK
 and place both files at the Space repo root together with the contents of
 `services/voice-py` (`pyproject.toml`, `README.md`, `src/`). The service reads
-`VOICE_PORT`, which the Dockerfile sets to 7860. No secrets required (offline
-mock default); add `GROQ_API_KEY` as a Space secret for live stages.
+`VOICE_PORT`, which the Dockerfile sets to 7860 — the port HF Spaces expect, so
+no `PORT` mapping is needed there. No secrets required (offline mock default);
+add `GROQ_API_KEY` as a Space secret for live stages.
 
 ## Vercel (web UI)
 

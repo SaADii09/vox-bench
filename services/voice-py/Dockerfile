@@ -11,4 +11,6 @@ USER voxbench
 # mapped — HF Spaces does this by expecting the app on 7860 (see DEPLOY.md).
 ENV VOICE_HOST=0.0.0.0 VOICE_PORT=8000
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "voice_py.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Shell form so an injected PORT is honored; falls back to 8000 when unset
+# (Render injects PORT, pinned to 8000 in render.yaml; HF Spaces uses 7860).
+CMD ["sh", "-c", "exec python -m uvicorn voice_py.main:app --host 0.0.0.0 --port \"${PORT:-8000}\""]

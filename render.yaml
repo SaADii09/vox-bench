@@ -21,6 +21,10 @@ services:
     branch: main
     healthCheckPath: /health
     envVars:
+      # Render injects PORT into every web service; pin it to the port this
+      # container actually listens on (main.rs binds 0.0.0.0:8080).
+      - key: PORT
+        value: "8080"
       - key: RUST_LOG
         value: info
 
@@ -34,6 +38,10 @@ services:
     branch: main
     healthCheckPath: /health
     envVars:
+      # Render injects PORT into every web service; pin it to the port this
+      # container actually listens on (uvicorn CMD honors ${PORT:-8000}).
+      - key: PORT
+        value: "8000"
       # Offline-mock stage budgets (ms) — the deterministic pipeline the
       # benchmark lab and UI measure. Live stages stay opt-in.
       - key: MOCK_VAD_LATENCY_MS
